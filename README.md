@@ -30,19 +30,19 @@ Good to know:
 
 ## Getting it
 
-This repository contains no Korg firmware files. You patch your own copy of Korg's 2.10 file. For now that needs [Python 3](https://www.python.org/downloads/). A web page that does the same is planned.
+This repository contains no Korg firmware files. You patch your own copy of Korg's 2.10 file.
 
 1. Download **System Updater 2.10** from Korg's page for the [keyboard](https://www.korg.com/us/support/download/product/0/811/) or the [module](https://www.korg.com/us/support/download/product/0/819/), and extract it. The file you need from it is `minilogue_xd_SYSTEM_ver0210.vsb`.
-2. Download this repository (**Code > Download ZIP**) and extract it.
-3. Open a terminal in its folder and run this, with the path to your file:
+2. Open the **[web patcher](https://fatrodzianko.github.io/Minilogue-XD-Extended/)**, choose that file, and download the patched one. Everything happens in your browser, and nothing is uploaded.
+3. Follow [Installing](docs/INSTALL.md) with the new `minilogue_xd_SYSTEM_ver0216.vsb`. It also covers backups, going back to stock, and what to do if something goes wrong.
 
-   ```
-   python tools/patch.py path/to/minilogue_xd_SYSTEM_ver0210.vsb
-   ```
+The patcher accepts only Korg's unmodified 2.10 file, and only gives you a file if it's byte for byte the one that was tested. It doesn't change your file.
 
-4. Follow [Installing](docs/INSTALL.md) with the new `minilogue_xd_SYSTEM_ver0216.vsb`. It also covers backups, going back to stock, and what to do if something goes wrong.
+**With Python instead:** download this repository (**Code > Download ZIP**), extract it, open a terminal in its folder, and run this with the path to your file. It needs only [Python 3](https://www.python.org/downloads/).
 
-The patcher accepts only Korg's unmodified 2.10 file, and only writes a file if it's byte for byte the one that was tested. It doesn't change your file, and nothing is sent anywhere.
+```
+python tools/patch.py path/to/minilogue_xd_SYSTEM_ver0210.vsb
+```
 
 You can also [build it from source](docs/BUILDING.md).
 
