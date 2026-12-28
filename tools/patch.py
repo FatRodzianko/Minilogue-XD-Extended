@@ -26,6 +26,9 @@ def main(args):
         try:
             with open(args[0], 'rb') as f:
                 vsb = f.read(MOST)
+                if f.read(1):                       # too big to fit: its end still tells what it is
+                    f.seek(-512, 2)
+                    vsb = vsb[:-512] + f.read()
         except OSError as e:
             print("ERROR: can't read %s (%s)" % (args[0], e.strerror))
             return 1

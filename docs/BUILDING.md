@@ -28,7 +28,7 @@ Next: [Installing](INSTALL.md).
 
 ## Tests
 
-The tests run Korg's own code in an emulator, with and without the mod. They need the Python packages `unicorn` and `capstone`. Versions 2.1.4 and 5.0.7 were used.
+The tests run Korg's own code in an emulator, with and without the mod. They need the Python packages `unicorn` and `capstone`. Versions 2.1.4 and 5.0.7 were used. The tests of the web page also need [Node.js](https://nodejs.org/), version 22 or later. Version 24 was used.
 
 `XD_VSB` tells them where Korg's file is. In PowerShell:
 
@@ -43,7 +43,7 @@ On Linux or Mac:
 XD_VSB=/path/to/minilogue_xd_SYSTEM_ver0210.vsb python3 tests/run_all.py
 ```
 
-All 152 tests should pass, in about two to four minutes. A few of them fail if your compiler gives a different file than the tested one.
+All 157 tests should pass, in about two to four minutes. A few of them fail if your compiler gives a different file than the tested one.
 
 The emulator doesn't cover sound, real timing, the real panel, or the transfer to the unit.
 
@@ -58,6 +58,17 @@ python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb --data
 ```
 
 This only works if the result is the tested file, whose SHA-256 is in `TESTED` in `tools/build_mod.py`. Change that only after testing your build on a unit. `tests/test_patch.py` fails if the data and the source don't match.
+
+## The web page
+
+`web/` holds the page that patches in the browser. It has no libraries and no build step. `web/patcher.js` does the same as `tools/patching.py`, with the same messages, and `tests/test_web.py` compares the two. To try it:
+
+```
+python web/stage.py build/site
+python -m http.server 8000 --bind 127.0.0.1 --directory build/site
+```
+
+Then open `http://localhost:8000`. The first command puts the page and the patch data together in a new folder. Delete that folder before you run it again.
 
 ## The load meter
 
@@ -95,6 +106,7 @@ It looks for firmware, personal paths and e-mail addresses in the files git woul
 |---|---|
 | `tools/patch.py` | The patcher for users |
 | `tools/patching.py` | Applies the changes and does the checks, for both the patcher and the build script |
+| `web/stage.py` | Puts the web page together |
 | `tools/build_mod.py` | Compiles the mod and puts it into Korg's file. `patches()` and `voice_patches()` list every changed place. |
 | `tools/xdfw.py` | Unpacks, repacks and checks an update file |
 | `tools/sqez.py` | Packs and unpacks the images inside it |

@@ -52,7 +52,7 @@ While LFO2 is selected:
 
 - **Turn up INT to hear LFO2.** It starts at 0.
 - Both LFOs can move the same target. Their effects add up.
-- The unit goes back to LFO1 at power-on, when you load a program, and on Load Panel (SHIFT + PLAY).
+- The unit goes back to LFO1 at power-on, when you load a program, and on Load Panel (SHIFT + WRITE).
 
 ## Switches and knobs
 

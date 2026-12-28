@@ -67,6 +67,7 @@ More in [Controls](docs/CONTROLS.md).
 |---|---|
 | `mod/` | The mod's source, in C and assembly. `mod/voice/` is the part for the voice chips. |
 | `patch/` | The compiled mod and its list of changes, as data for the patcher |
+| `web/` | The web page that patches in the browser |
 | `tools/` | The patcher, the build script, the update file tools and the leak check |
 | `tests/` | Tests that run Korg's own code, with and without the mod, in an emulator. They need your copy of Korg's file. |
 | `docs/` | [Installing](docs/INSTALL.md), [Controls](docs/CONTROLS.md), [How it works](docs/HOW-IT-WORKS.md), [Building](docs/BUILDING.md) |

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Minilogue XD Extended Patcher</title>
+<meta name="description" content="Patch your own copy of Korg's minilogue xd firmware 2.10 in your browser: ADSR and ASR envelope types and a second LFO. Nothing is uploaded.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="wrap top"><div class="top-row">
+  <div>
+    <h1>Minilogue XD Extended</h1>
+    <p class="sub">An unofficial mod for the Korg minilogue xd, firmware 2.10</p>
+  </div>
+  <button id="theme" class="ghost" type="button">Dark theme</button>
+</div></header>
+
+<main class="wrap">
+  <p class="lead">Patch <strong>your own copy</strong> of Korg's firmware, right here in your browser.
+    <strong>Nothing is uploaded</strong>, and this site holds no Korg firmware files.</p>
+
+  <aside class="warn"><strong>Use at your own risk.</strong> This was tested on one minilogue xd module. The
+    keyboard version and Mac updates haven't been tested. Flashing can fail and could permanently damage your
+    unit. Korg doesn't support modified firmware, and its license agreement restricts modifying it.
+    <a href="https://github.com/FatRodzianko/Minilogue-XD-Extended/blob/main/README.md#status">Read more</a></aside>
+
+  <noscript><p class="msg bad">This page needs JavaScript to patch the firmware.</p></noscript>
+  <p id="load-error" class="msg bad" role="alert" hidden></p>
+
+  <div class="adds">
+    <section class="add"><h2>More envelope types</h2>
+      <div class="curves">
+        <figure><svg viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"><path d="M2 44L18 4L62 44H98"/></svg><figcaption>AR (stock)</figcaption></figure>
+        <figure><svg viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"><path d="M2 44L18 4L38 22H66L74 44H98"/></svg><figcaption>ADSR</figcaption></figure>
+        <figure><svg viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"><path d="M2 44L18 4L38 22H66L90 44H98"/></svg><figcaption>ASR</figcaption></figure>
+      </div>
+      <p>For the second envelope. ADSR and ASR hold at a sustain level. ADSR also has its own release time.</p></section>
+    <section class="add"><h2>A second LFO</h2>
+      <svg viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"><path d="M2 23L14 4L38 42L62 4L86 42L98 23"/></svg>
+      <p>Its own wave, mode, target, rate and intensity. <a href="https://github.com/FatRodzianko/Minilogue-XD-Extended/blob/main/docs/CONTROLS.md">All controls</a></p></section>
+  </div>
+
+  <section class="step" aria-labelledby="h1">
+    <h2 id="h1"><span class="num">1</span> Choose your Korg firmware</h2>
+    <p>Download <strong>System Updater 2.10</strong> for Windows from Korg, for the
+      <a href="https://www.korg.com/us/support/download/product/0/811/">keyboard</a> or the
+      <a href="https://www.korg.com/us/support/download/product/0/819/">module</a>, and extract it. Then choose the
+      file <code>minilogue_xd_SYSTEM_ver0210.vsb</code> here.</p>
+    <label class="drop" id="drop">
+      <input id="file" type="file">
+      <span class="drop-main">Drop the file here, or <u>choose it</u></span>
+      <span class="drop-sub">Only Korg's unmodified 2.10 file works</span>
+    </label>
+    <div aria-live="polite"><p id="file-status" class="msg" hidden></p></div>
+  </section>
+
+  <section class="step" aria-labelledby="h2">
+    <h2 id="h2"><span class="num">2</span> Patch and download</h2>
+    <button id="patch" class="primary" type="button" disabled>Patch firmware</button>
+    <p id="patch-hint" class="hint">Choose your Korg firmware first.</p>
+    <div aria-live="polite"><p id="result-status" class="msg" hidden></p></div>
+    <dl id="facts" class="facts" hidden></dl>
+    <a id="download" class="primary button" hidden>Download patched firmware</a>
+  </section>
+
+  <section class="step" id="install" aria-labelledby="h3">
+    <h2 id="h3"><span class="num">3</span> Install it</h2>
+    <p>There are two updates: the system from your PC, then the voices on the unit. <strong>Follow the
+      <a href="https://github.com/FatRodzianko/Minilogue-XD-Extended/blob/main/docs/INSTALL.md">full install guide</a></strong>. It has the exact screens.</p>
+
+    <h3>The buttons</h3>
+    <p>You start each kind of update by holding buttons while you turn the unit on.</p>
+    <div class="panel" role="img" aria-label="Buttons 1 to 16 in one row, with REC and REST at the right">
+      <div class="group long"><span class="group-name">Buttons 1–16, below the knobs</span>
+        <div class="keys sixteen"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i><i>6</i><i>7</i><i>8</i><i>9</i><i>10</i><i>11</i><i>12</i><i class="on">13</i><i class="on">14</i><i>15</i><i class="on">16</i></div></div>
+      <div class="group"><span class="group-name">SEQUENCER, under the display</span>
+        <div class="keys four"><i>MOTION MODE</i><i>PLAY</i><i class="on">REC</i><i class="on">REST</i></div></div>
+    </div>
+    <ul>
+      <li><strong>Buttons 1 to 16</strong> are the long row of 16 buttons below the knobs. Count from the left:
+        button 16 is the last one.</li>
+      <li><strong>REC</strong> and <strong>REST</strong> are the last two of the four buttons marked SEQUENCER, at
+        the right, under the display.</li>
+    </ul>
+
+    <h3>In short</h3>
+    <ol>
+      <li><strong>Back up</strong> your programs with Korg's Sound Librarian.</li>
+      <li>Hold <strong>button 16</strong> and turn the unit on. It should show <strong>SYSTEM 2.10</strong>. If not,
+        install Korg's 2.10 first.</li>
+      <li><strong>Copy</strong> Korg's updater folder. In the copy, replace the 2.10 <code>.vsb</code> file with the
+        patched one. The folder must hold only one <code>.vsb</code>.</li>
+      <li>Turn the unit off. Hold <strong>buttons 14 and 16</strong> and turn it on. Run <code>kmupdate.exe</code> from
+        the copy, press <strong>Update</strong>, and wait for <code>Update completed!</code></li>
+      <li>Now the voices: turn the unit off. Hold <strong>button 13, REC and REST</strong> and turn it on. Wait for
+        <code>Update complete!</code></li>
+      <li>Turn the unit off. Hold <strong>button 16</strong> and turn it on. It should show
+        <strong>SYSTEM 2.16</strong> and <strong>VOICE 1.03</strong>.</li>
+    </ol>
+    <p class="hint">Don't turn the unit off during an update. On Windows 11 24H2 or later, read
+      <a href="https://www.korg.com/news/2026/0312/">Korg's notice about its USB driver</a> first.</p>
+  </section>
+
+  <section class="step" aria-labelledby="h4">
+    <h2 id="h4"><span class="num">4</span> Going back, and problems</h2>
+    <table>
+      <tr><th scope="row">Back to stock 2.10</th><td>Hold <strong>buttons 14 and 16</strong>, turn the unit on, and run the
+        updater from Korg's untouched folder. In <strong>Config...</strong>, tick <strong>Skip Version Check</strong>, then
+        update. Then update the voices again. Going back from 2.16 hasn't been tried yet.</td></tr>
+      <tr><th scope="row">The unit doesn't start, or freezes</th><td>Turn it off and go back to stock. Update mode is in a
+        part of the firmware that the mod doesn't change.</td></tr>
+      <tr><th scope="row">LFO2 does nothing</th><td>Turn up its INT. If that doesn't help, check that the voices show
+        1.03.</td></tr>
+    </table>
+    <p class="hint"><a href="https://github.com/FatRodzianko/Minilogue-XD-Extended/blob/main/docs/INSTALL.md#if-something-goes-wrong">More problems and answers</a></p>
+  </section>
+</main>
+
+<footer class="wrap foot"><p>Open source under the MIT license:
+  <a href="https://github.com/FatRodzianko/Minilogue-XD-Extended">code and guides on GitHub</a>. The license doesn't cover
+  Korg's firmware. KORG and minilogue are trademarks of their owner. This project is not affiliated with or endorsed by
+  Korg.</p></footer>
+</body>
+</html>

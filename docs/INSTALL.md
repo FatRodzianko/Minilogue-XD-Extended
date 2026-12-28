@@ -16,6 +16,30 @@ These steps were tested on one desktop module with Windows 10. See the [status t
 - Korg's Sound Librarian, from the same page, for the backup.
 - Korg's USB-MIDI driver. Korg's update guide asks for the latest version. **On Windows 11 24H2 or later, Korg says not to install it.** Read [Korg's notice](https://www.korg.com/news/2026/0312/) and [its article about the updater](https://support.korguser.net/hc/en-us/articles/56477643904921-The-system-updater-does-not-work-on-Windows-11-24H2-or-later) first.
 
+## The buttons
+
+You start each kind of update by holding buttons while you turn the unit on. The names are the ones in Korg's manual. The buttons are in the same places on the keyboard and the module.
+
+- **Buttons 1 to 16** are the long row of 16 buttons below the knobs. Count from the left: button 1 is the first, button 16 the last.
+- **REC** and **REST** are the last two of the four buttons marked **SEQUENCER**, at the right, under the display. The four are MOTION MODE, PLAY, REC and REST.
+- **SHIFT** is the last of the four buttons marked **EDIT**, just above those.
+
+```
+ below the knobs                                      right side, under the display
+
+                                                      EDIT       [EDIT MODE]   [WRITE] [EXIT] [SHIFT]
+ [1][2][3][4][5][6][7][8][9][10][11][12][13][14][15][16]
+                                                      SEQUENCER  [MOTION MODE] [PLAY]  [REC]  [REST]
+```
+
+| Hold these while you turn the unit on | What it does |
+|---|---|
+| Button 16 | Shows the versions |
+| Buttons 14 and 16 | Update mode, for the system update from the PC |
+| Button 13, REC and REST | Updates the voices |
+
+Hold the buttons down first, then switch the power on.
+
 ## 1. Back up
 
 1. Turn the unit on normally, with USB connected.
@@ -28,7 +52,7 @@ These steps were tested on one desktop module with Windows 10. See the [status t
 
 ## 2. Start from stock 2.10
 
-8. Turn the unit off. Hold **[16]** and turn it on. Write down the three versions. They should be **SYSTEM 2.10**, **PANEL 1.02** and **VOICE 1.02**.
+8. Turn the unit off. Hold **button 16** and turn it on. Write down the three versions. They should be **SYSTEM 2.10**, **PANEL 1.02** and **VOICE 1.02**.
 9. If they're older, update to 2.10 with Korg's own updater and guide first. Do any panel or voice update the unit asks for, then repeat step 8.
 
 ## 3. Prepare the folder
@@ -41,18 +65,18 @@ Korg's updater uses the first `.vsb` file it finds in its own folder, so the fol
 
 ## 4. Update the system
 
-13. Turn the unit off. Hold **[14]** and **[16]** and turn it on. This is update mode.
+13. Turn the unit off. Hold **buttons 14 and 16** and turn it on. This is update mode.
 14. Run `kmupdate.exe` from **the copy**. It should show **Software Version 2.10 (needs update)** and **Latest Software Version 2.16**. If the second number isn't 2.16, close it and check step 12.
 15. Press **Update** and wait for `Update completed!`. Close the updater.
-16. Turn the unit off. Hold **[16]** and turn it on. It should show **SYSTEM 2.16**, **PANEL 1.02** and **VOICE 1.02-**. The dash means the voices need their update.
+16. Turn the unit off. Hold **button 16** and turn it on. It should show **SYSTEM 2.16**, **PANEL 1.02** and **VOICE 1.02-**. The dash means the voices need their update.
 
 ## 5. Update the voices
 
 If you turn the unit on normally now, it shows `Update Required`. That's expected. LFO2 does nothing until this part is done.
 
-17. Turn the unit off. Hold **[13]**, **[REC]** and **[REST]** and turn it on. The screen shows `Update voice...`, later `Erase...`, then `Write` with a number that counts up. Leave it alone until it ends.
+17. Turn the unit off. Hold **button 13**, **REC** and **REST** and turn it on. The screen shows `Update voice...`, later `Erase...`, then `Write` with a number that counts up. Leave it alone until it ends.
 18. Wait for `Update complete!`, then turn the unit off.
-19. Hold **[16]** and turn it on. It should show **SYSTEM 2.16**, **PANEL 1.02** and **VOICE 1.03**, without a dash.
+19. Hold **button 16** and turn it on. It should show **SYSTEM 2.16**, **PANEL 1.02** and **VOICE 1.03**, without a dash.
 
 ## 6. Check it
 
@@ -68,12 +92,12 @@ Now see [Controls](CONTROLS.md).
 
 These steps were tested on the module early on, from a file that differed from stock only in its version number. Going back from 2.16, and putting the stock voices back, hasn't been tried. Korg says a downgraded unit isn't guaranteed.
 
-25. Turn the unit off. Hold **[14]** and **[16]** and turn it on.
+25. Turn the unit off. Hold **buttons 14 and 16** and turn it on.
 26. Run `kmupdate.exe` from **Korg's untouched folder**. It shows **Latest Software Version 2.10**, and **Update** is gray.
 27. Open **Config...**, tick **Skip Version Check**, change nothing else, and press **OK**. The box has to be ticked again each time the updater starts.
 28. Press **Update** and wait for `Update completed!`. Close the updater.
-29. Put Korg's voice firmware back. The unit won't ask for it. Turn it off, hold **[13]**, **[REC]** and **[REST]**, and turn it on. Wait for `Update complete!`, then turn it off.
-30. Hold **[16]** and turn it on. It should show **SYSTEM 2.10** and **VOICE 1.02**.
+29. Put Korg's voice firmware back. The unit won't ask for it. Turn it off, hold **button 13**, **REC** and **REST**, and turn it on. Wait for `Update complete!`, then turn it off.
+30. Hold **button 16** and turn it on. It should show **SYSTEM 2.10** and **VOICE 1.02**.
 
 Your programs stay. On stock firmware they play with the AR envelope and without LFO2. See [Controls](CONTROLS.md#saving).
 

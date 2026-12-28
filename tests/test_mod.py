@@ -278,7 +278,7 @@ class Envelope(unittest.TestCase):
         self.assertEqual(x.eg(), [('sustain', 512), ('release', 300)])
 
     def panel(self, x):
-        """What SHIFT + PLAY starts: every switch, then every knob, reported while SHIFT is held."""
+        """What Load Panel (SHIFT + WRITE) starts: every switch, then every knob, reported while SHIFT is held."""
         x.write(LOAD_PANEL, [7])
         x.write(0x2001097C + 0x48, bytes(8))
         x.write(0x20010A8C, [1])

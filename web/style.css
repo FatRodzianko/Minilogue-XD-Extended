@@ -1,0 +1,300 @@
+/* The look of the Modular-Trackular patcher. An Amiga tracker look, after ProTracker 3: gray bevelled panels, a black "pattern"
+   display with cyan text, a blue cursor bar and a red cursor box. Colors and fonts
+   only. The light theme (the default) is ProTracker's gray control panel; the dark
+   theme its pattern editor. */
+
+:root {
+  /* ProTracker's own palette */
+  --pt-gray: #aaaaaa;
+  --pt-white: #ffffff;
+  --pt-shade: #330000;
+  --pt-black: #000000;
+  --pt-cyan: #33ddff;
+  --pt-blue: #0000bb;
+  --pt-yellow: #ffdd00;
+  --pt-red: #dd0044;
+  --pt-pink: #ff5599;
+
+  /* light: the control panel */
+  --page: var(--pt-black);
+  --panel: var(--pt-gray);
+  --text: var(--pt-shade);
+  --muted: #552222;
+  --value: var(--pt-blue);
+  --link: var(--pt-blue);
+  --step-hi: var(--pt-white);
+  --step-lo: var(--pt-shade);
+  color-scheme: light;
+}
+
+/* The dark theme only when chosen with the toggle; light is the default. */
+:root[data-theme="dark"] {
+  --panel: var(--pt-black);
+  --text: var(--pt-cyan);
+  --muted: var(--pt-gray);
+  --value: var(--pt-yellow);
+  --link: var(--pt-yellow);
+  --step-hi: var(--pt-shade);
+  --step-lo: var(--pt-white);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 15px/1.6 "Topaz", "Topaz a1200", "Lucida Console", Consolas, "DejaVu Sans Mono", ui-monospace, "Courier New", monospace;
+}
+
+a { color: var(--link); font-weight: 700; }
+strong { color: var(--value); }
+code { font: inherit; color: var(--value); overflow-wrap: anywhere; }
+
+/* Focus: ProTracker's red cursor box. */
+:focus-visible { outline: 2px solid var(--pt-red); outline-offset: 2px; }
+
+.wrap { max-width: 940px; margin: 0 auto; padding: 0 16px; }
+
+/* Bevels: light from the top left, as on the Amiga. */
+.raised { box-shadow: inset 2px 2px 0 var(--pt-white), inset -2px -2px 0 var(--pt-shade); }
+
+/* ---- title bar ---------------------------------------------------------------- */
+
+.top { padding-top: 16px; }
+.top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--pt-gray);
+  color: var(--pt-shade);
+  padding: 10px 12px;
+  box-shadow: inset 2px 2px 0 var(--pt-white), inset -2px -2px 0 var(--pt-shade);
+}
+.top-row > div { flex: 1; min-width: 0; }
+h1 {
+  display: inline-block;
+  margin: 0;
+  padding: 4px 12px;
+  font-size: 1.25rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pt-shade);
+  box-shadow: inset 2px 2px 0 var(--pt-white), inset -2px -2px 0 var(--pt-shade);
+}
+.sub {
+  margin: 8px 0 0;
+  padding: 3px 10px;
+  background: var(--pt-black);
+  color: var(--pt-cyan);
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  box-shadow: inset 2px 2px 0 var(--pt-shade), inset -2px -2px 0 var(--pt-white);
+}
+
+/* ---- the page body: one gray frame, like the tracker's window ------------------ */
+
+main.wrap {
+  background: var(--pt-gray);
+  padding-top: 12px;
+  padding-bottom: 12px;
+  box-shadow: inset 2px 0 0 var(--pt-white), inset -2px -2px 0 var(--pt-shade);
+}
+
+.lead {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: inset 2px 2px 0 var(--step-hi), inset -2px -2px 0 var(--step-lo);
+}
+
+/* Status lines: a sunken black display, like ProTracker's STATUS field. */
+.warn, .msg {
+  background: var(--pt-black);
+  padding: 10px 14px;
+  box-shadow: inset 2px 2px 0 var(--pt-shade), inset -2px -2px 0 var(--pt-white);
+  overflow-wrap: anywhere;
+}
+.warn { color: var(--pt-yellow); margin: 0 0 4px; }
+.warn strong { color: var(--pt-yellow); text-transform: uppercase; }
+.warn a { color: var(--pt-cyan); }
+.msg { margin: 12px 0 0; color: var(--pt-cyan); }
+.msg strong { color: inherit; }
+.msg.ok { color: var(--pt-cyan); }
+.msg.bad { color: var(--pt-pink); }
+.msg.info { color: var(--pt-yellow); }
+
+/* ---- steps --------------------------------------------------------------------- */
+
+.step {
+  background: var(--panel);
+  color: var(--text);
+  padding: 16px 18px 18px;
+  margin: 12px 0;
+  box-shadow: inset 2px 2px 0 var(--step-hi), inset -2px -2px 0 var(--step-lo);
+}
+.step h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.step h3 { font-size: 0.95rem; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: 0.05em; }
+.num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 26px;
+  padding: 0 6px;
+  background: var(--pt-black);
+  color: var(--pt-yellow);
+  font-size: 0.9rem;
+  flex: none;
+  box-shadow: inset 2px 2px 0 var(--pt-shade), inset -2px -2px 0 var(--pt-white);
+}
+.num::before { content: "0"; }
+
+/* The file drop: a sunken pattern display. */
+.drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  padding: 24px 16px;
+  cursor: pointer;
+  background: var(--pt-black);
+  color: var(--pt-cyan);
+  box-shadow: inset 2px 2px 0 var(--pt-shade), inset -2px -2px 0 var(--pt-white);
+}
+.drop code { color: var(--pt-yellow); }
+.drop:hover, .drop.over { outline: 2px solid var(--pt-yellow); outline-offset: -6px; }
+.drop:focus-within { outline: 2px solid var(--pt-red); outline-offset: -6px; }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.drop-main { font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.drop-sub { color: var(--pt-gray); font-size: 0.85rem; }
+
+/* ---- buttons -------------------------------------------------------------------- */
+
+button, .button {
+  font: inherit;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 0;
+  background: var(--pt-gray);
+  color: var(--pt-shade);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+  box-shadow: inset 2px 2px 0 var(--pt-white), inset -2px -2px 0 var(--pt-shade);
+}
+button:active:not(:disabled), .button:active {
+  box-shadow: inset 2px 2px 0 var(--pt-shade), inset -2px -2px 0 var(--pt-white);
+}
+.primary { color: var(--pt-blue); }
+button:disabled { color: #777777; cursor: not-allowed; }
+.ghost { padding: 6px 12px; font-size: 0.82rem; }
+.hint { color: var(--muted); font-size: 0.88rem; margin: 8px 0 0; }
+
+/* ---- result ---------------------------------------------------------------------- */
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 14px;
+  margin: 14px 0;
+  padding: 10px 14px;
+  background: var(--pt-black);
+  color: var(--pt-cyan);
+  box-shadow: inset 2px 2px 0 var(--pt-shade), inset -2px -2px 0 var(--pt-white);
+}
+.facts dt { color: var(--pt-gray); text-transform: uppercase; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+#download { margin: 4px 0 0; }
+[hidden] { display: none !important; }
+
+ol, ul { padding-left: 1.6em; }
+li { margin: 4px 0; }
+li::marker { color: var(--value); font-weight: 700; }
+
+/* ---- what the mod adds ------------------------------------------------------------ */
+
+.adds { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; margin: 12px 0; }
+.add, .panel {
+  background: var(--pt-black);
+  color: var(--pt-cyan);
+  padding: 12px 14px;
+  box-shadow: inset 2px 2px 0 var(--pt-shade), inset -2px -2px 0 var(--pt-white);
+}
+.add h2 { margin: 0 0 8px; font-size: 0.95rem; text-transform: uppercase; color: var(--pt-yellow); }
+.add p { margin: 8px 0 0; font-size: 0.85rem; }
+.add a { color: var(--pt-yellow); }
+.add svg { width: 100%; height: 46px; display: block; }
+.add path { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.curves { display: flex; gap: 14px; }
+.curves figure { margin: 0; flex: 1; min-width: 0; }
+.curves figcaption { font-size: 0.8rem; }
+
+/* ---- where the buttons are --------------------------------------------------------- */
+
+.panel { display: flex; gap: 22px; align-items: end; }
+.group { flex: 1; min-width: 0; }
+.group.long { flex: 2.4; }
+.group-name { display: block; font-size: 0.78rem; margin-bottom: 6px; }
+.keys { display: grid; gap: 3px; }
+.sixteen { grid-template-columns: repeat(16, 1fr); }
+.four { grid-template-columns: repeat(4, 1fr); }
+.keys i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  font-family: inherit;
+  font-style: normal;
+  font-size: 0.68rem;
+  line-height: 1.05;
+  text-align: center;
+  background: var(--pt-gray);
+  color: var(--pt-shade);
+  box-shadow: inset 1px 1px 0 var(--pt-white), inset -1px -1px 0 var(--pt-shade);
+}
+.keys .on { background: var(--pt-yellow); font-weight: 700; }
+
+table { border-collapse: collapse; width: 100%; }
+th, td { border-top: 1px solid; padding: 7px 10px 7px 0; vertical-align: top; text-align: left; }
+th { width: 36%; }
+
+.foot {
+  color: var(--pt-gray);
+  font-size: 0.82rem;
+  padding-top: 12px;
+  padding-bottom: 28px;
+}
+.foot a { color: var(--pt-cyan); }
+
+@media (max-width: 640px) {
+  .adds { grid-template-columns: 1fr; }
+  .panel { flex-direction: column; align-items: stretch; gap: 14px; }
+  .group, .group.long { flex: none; }
+  .keys { gap: 2px; }
+  .sixteen i { font-size: 0.62rem; }
+  th, td { display: block; width: auto; }
+  td { border-top: 0; padding-top: 0; }
+  body { font-size: 14px; }
+  .step { padding: 14px 12px; }
+  .facts { grid-template-columns: 1fr; }
+  .facts dd { margin-bottom: 6px; }
+  h1 { font-size: 1.05rem; padding: 4px 8px; }
+}

@@ -25,11 +25,15 @@ def jobs():
                 if m:
                     cls = m.group(1)
                     split = any(n in f for n in ('test_tools', 'test_timing', 'test_patch'))
-                    if not split:
+                    seen = 'unittest' not in line            # one that inherits its tests runs in any case
+                    if seen and not split:
                         yield f, cls
                 m = re.match(r'    def (test_\w+)', line)
                 if m and cls and split:
                     yield f, cls + '.' + m.group(1)
+                elif m and cls and not seen:             # a plain class without tests is only a helper
+                    yield f, cls
+                    seen = True
 
 
 def run(job):
