@@ -1,0 +1,92 @@
+# Installing
+
+Read this page to the end before you start. There are two updates: the system from a PC, then the voices on the unit itself.
+
+These steps were tested on one desktop module with Windows 10. See the [status table](../README.md#status) for what hasn't been tested.
+
+- Connect the unit straight to the PC, not through a hub. Unplug other MIDI devices.
+- Never run the updater and the Sound Librarian at the same time.
+- **Don't turn the unit off, unplug it or let the PC sleep during an update.**
+- If a step doesn't show what's written here, stop and go to [If something goes wrong](#if-something-goes-wrong).
+
+## What you need
+
+- The modified file, `minilogue_xd_SYSTEM_ver0216.vsb`. See [Building](BUILDING.md).
+- Korg's System Updater 2.10 for Windows, from the download page for the [keyboard](https://www.korg.com/us/support/download/product/0/811/) or the [module](https://www.korg.com/us/support/download/product/0/819/). Both pages offer the same version.
+- Korg's Sound Librarian, from the same page, for the backup.
+- Korg's USB-MIDI driver. Korg's update guide asks for the latest version. **On Windows 11 24H2 or later, Korg says not to install it.** Read [Korg's notice](https://www.korg.com/news/2026/0312/) and [its article about the updater](https://support.korguser.net/hc/en-us/articles/56477643904921-The-system-updater-does-not-work-on-Windows-11-24H2-or-later) first.
+
+## 1. Back up
+
+1. Turn the unit on normally, with USB connected.
+2. Start the **minilogue xd Sound Librarian** and wait until your programs are listed. If the list stays empty, choose **Send/Recv. > Receive Library Data**.
+3. Choose **File > Save As** and save the library somewhere safe.
+4. If you made your own microtunings, save them too: in the **MICROTUNING** tab, select each one, press **RECEIVE**, then choose **File > Save User Scale/Octave**.
+5. Make sure you still have the `.mnlgxdunit` files of your user oscillators and effects.
+6. Take photos of any Global settings you changed. The library file doesn't include them.
+7. Close the librarian.
+
+## 2. Start from stock 2.10
+
+8. Turn the unit off. Hold **[16]** and turn it on. Write down the three versions. They should be **SYSTEM 2.10**, **PANEL 1.02** and **VOICE 1.02**.
+9. If they're older, update to 2.10 with Korg's own updater and guide first. Do any panel or voice update the unit asks for, then repeat step 8.
+
+## 3. Prepare the folder
+
+Korg's updater uses the first `.vsb` file it finds in its own folder, so the folder must hold only one.
+
+10. Extract Korg's zip. **Keep this folder as it is.** You need it to go back to stock.
+11. Make a copy of the folder.
+12. In the copy, delete `minilogue_xd_SYSTEM_ver0210.vsb` and put `minilogue_xd_SYSTEM_ver0216.vsb` in its place.
+
+## 4. Update the system
+
+13. Turn the unit off. Hold **[14]** and **[16]** and turn it on. This is update mode.
+14. Run `kmupdate.exe` from **the copy**. It should show **Software Version 2.10 (needs update)** and **Latest Software Version 2.16**. If the second number isn't 2.16, close it and check step 12.
+15. Press **Update** and wait for `Update completed!`. Close the updater.
+16. Turn the unit off. Hold **[16]** and turn it on. It should show **SYSTEM 2.16**, **PANEL 1.02** and **VOICE 1.02-**. The dash means the voices need their update.
+
+## 5. Update the voices
+
+If you turn the unit on normally now, it shows `Update Required`. That's expected. LFO2 does nothing until this part is done.
+
+17. Turn the unit off. Hold **[13]**, **[REC]** and **[REST]** and turn it on. The screen shows `Update voice...`, later `Erase...`, then `Write` with a number that counts up. Leave it alone until it ends.
+18. Wait for `Update complete!`, then turn the unit off.
+19. Hold **[16]** and turn it on. It should show **SYSTEM 2.16**, **PANEL 1.02** and **VOICE 1.03**, without a dash.
+
+## 6. Check it
+
+20. Turn the unit off, then on normally. Play a few programs you know well. They should sound as before.
+21. Play eight different notes, one after another. Every note should sound, in tune and equally loud.
+22. Hold **SHIFT**, move **LFO WAVE** to the top, then to the middle. The screen should show `LFO EDIT  LFO2`. Let go of SHIFT.
+23. Move LFO **TARGET** to CUTOFF, then to PITCH. Turn LFO **INT** fully left, then fully right. Hold a key. The pitch should swing up and down.
+24. Load another program without saving. The LFO section sets LFO1 again.
+
+Now see [Controls](CONTROLS.md).
+
+## Going back to stock
+
+These steps were tested on the module early on, from a file that differed from stock only in its version number. Going back from 2.16, and putting the stock voices back, hasn't been tried. Korg says a downgraded unit isn't guaranteed.
+
+25. Turn the unit off. Hold **[14]** and **[16]** and turn it on.
+26. Run `kmupdate.exe` from **Korg's untouched folder**. It shows **Latest Software Version 2.10**, and **Update** is gray.
+27. Open **Config...**, tick **Skip Version Check**, change nothing else, and press **OK**. The box has to be ticked again each time the updater starts.
+28. Press **Update** and wait for `Update completed!`. Close the updater.
+29. Put Korg's voice firmware back. The unit won't ask for it. Turn it off, hold **[13]**, **[REC]** and **[REST]**, and turn it on. Wait for `Update complete!`, then turn it off.
+30. Hold **[16]** and turn it on. It should show **SYSTEM 2.10** and **VOICE 1.02**.
+
+Your programs stay. On stock firmware they play with the AR envelope and without LFO2. See [Controls](CONTROLS.md#saving).
+
+## If something goes wrong
+
+| Problem | What to do |
+|---|---|
+| `minilogue xd(in update mode) is not found` | Nothing has been written. Close the updater, turn the unit off, and start again from step 13. If it keeps happening, check the cable and Korg's driver notes. |
+| An error during the system update, or the bar stops for a long time | Leave the unit on and write down the messages on the PC and on the unit. If it never finishes, the only thing left is to turn it off and start again from step 13, or go back to stock. Update mode is in a part of the firmware that the mod doesn't change. |
+| `Update failed.` during the voice update | Turn the unit off and repeat from step 17. From Korg's code, this can be repeated as long as the unit itself starts. That hasn't been tried. |
+| Some notes are silent or out of tune | Repeat from step 17. If it stays, go back to stock. |
+| The unit doesn't start, or freezes | Turn it off and go back to stock. |
+| Clicks with heavy effects | Turn one of the three effects off, or go back to stock if stock doesn't click with the same program. |
+| Programs are missing or changed | Open your backup in the librarian (**File > Open**), then choose **Send/Recv. > Send Library Data**. **This replaces all programs on the unit.** |
+
+If you can't get it working again, Korg may not be able to help with a unit that ran modified firmware.

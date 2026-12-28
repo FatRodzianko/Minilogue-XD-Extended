@@ -1,0 +1,72 @@
+/* Shared by eg.c and lfo2.c: Korg's functions and data, and what the two files use from each other. */
+#ifndef MOD_H
+#define MOD_H
+#include <stdint.h>
+
+typedef uint8_t u8;
+typedef uint16_t u16;
+typedef uint32_t u32;
+
+/* Korg's functions */
+#define FN(addr, ret, ...) ((ret (*)(__VA_ARGS__))((addr) | 1))
+#define shift_held      FN(0x08043724, u32, void)
+#define send_sustain    FN(0x0802A6D2, u32, u32, u32)          /* (unused, 0-1023) */
+#define send_release    FN(0x0802A6DA, u32, u32, u32)          /* (unused, 0-1023) */
+#define get_setting     FN(0x0804470C, u32, u32)
+#define close_shortcuts FN(0x08043600, void, void)
+#define show_popup      FN(0x08048798, void, u32, const char *, const char *, u32)
+#define number_padded   FN(0x0804276A, u32, char *, u32)
+#define number          FN(0x080427A4, u32, char *, int)
+#define number_signed   FN(0x080427F6, u32, char *, int)
+#define param_value     FN(0x08046504, u32, u32)               /* edited program */
+#define param_saved     FN(0x080451EC, u32, u32)               /* saved program */
+#define menu_entry_id   FN(0x0804C684, u32, void)
+#define menu_show_value FN(0x0804D49C, void, u32)
+#define program_valid   FN(0x08045D58, u32, const u8 *)
+#define voice_packet    FN(0x0802840C, u32, u32, u8 *, u32)    /* (voices, packet, size) */
+#define pitch_depth     FN(0x0802A4B2, int, u32)               /* LFO INT to pitch */
+#define tempo_rate_text FN(0x0802A95E, void, char *, u32)      /* LFO RATE in BPM mode */
+#define set_signal      FN(0x080090FC, void, u32, u32)         /* (task, bits), interrupts masked */
+
+/* Korg's data */
+#define PANEL_STATE  (*(volatile u8 *)0x20010982)              /* 7: Load Panel is running */
+#define SCREEN       (*(volatile u8 *)0x20010A88)              /* 1 play, 5 PROGRAM EDIT, 12 shortcuts */
+#define MENU_MAX     (*(volatile u16 *)0x20010FCC)             /* highest value of the open entry */
+#define KNOB_MODE    (*(volatile u8 *)0x20010E12)              /* 0 Jump, 1 Catch, 2 Scale */
+#define KNOB_LAST    ((volatile u16 *)0x20010CF0)              /* by parameter, for Catch and Scale */
+#define PARAM_MAX(i) (*(volatile u16 *)(0x200002CA + (i) * 32))
+#define UNKNOWN 0xFFFF                                         /* knob position not seen yet */
+#define CAUGHT  0xFFFE
+
+enum { TOP = 1023 };
+
+/* Menu numbers unused by stock. The order of the LFO2 ones is that of the menu. */
+enum { M_TYPE = 0xE0, M_SUSTAIN, M_RELEASE,
+       M_WAVE, M_MODE, M_TARGET, M_RATE, M_DEPTH, M_OSC, M_KEYSYNC, M_VOICESYNC, M_END };
+
+typedef struct {                                               /* one LFO's settings */
+    u8 wave, mode, target, osc, keysync, voicesync;            /* numbers as LFO1's parameters */
+    u16 rate, depth;                                           /* 0-1023, depth 512 = none */
+} Lfo;
+
+/* eg.c */
+void popup(u32 kind, const char *name, const char *value, u32 mark);
+int follow(volatile u16 *last, u32 cur, u32 v, u32 exact);
+u32 mark(u32 v, u32 saved);
+
+/* meter.c, for the test build only */
+void meter_show(void);
+
+/* lfo2.c */
+extern const Lfo LFO_OFF;
+u32 lfo_same(const volatile Lfo *a, const volatile Lfo *b);
+void lfo_get(Lfo *to);
+void lfo_written(void);
+void lfo_load(const Lfo *l);                                   /* 0: Load Panel */
+u32 lfo_knob(u32 param, u32 v);
+u32 lfo_switch(u32 sw, u32 position);
+u32 lfo_value(u32 id);
+u32 lfo_max(u32 id);
+void lfo_set(u32 id, u32 v);
+void lfo_text(u32 id, u32 v, char *to);
+#endif

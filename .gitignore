@@ -1,0 +1,27 @@
+# Firmware and anything made from it. Never commit these.
+*.vsb
+*.bin
+*.exe
+*.zip
+*.dmg
+*.pdf
+build/
+flash/
+research/
+
+# Pictures drawn by Korg's code, which show its font
+mockups/
+
+# Personal files
+backup/
+samples/
+*.mnlgxdlib
+*.mnlgxdprog
+*.mnlgxdunit
+*.wav
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
