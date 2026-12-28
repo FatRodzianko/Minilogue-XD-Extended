@@ -35,7 +35,7 @@ You start each kind of update by holding buttons while you turn the unit on. The
 | Hold these while you turn the unit on | What it does |
 |---|---|
 | Button 16 | Shows the versions |
-| Buttons 14 and 16 | Update mode, for the system update from the PC |
+| Buttons 14 and 16 | Update mode, for the system update from the PC. The screen shows `Version Up Mode`. |
 | Button 13, REC and REST | Updates the voices |
 
 Hold the buttons down first, then switch the power on.
@@ -65,7 +65,7 @@ Korg's updater uses the first `.vsb` file it finds in its own folder, so the fol
 
 ## 4. Update the system
 
-13. Turn the unit off. Hold **buttons 14 and 16** and turn it on. This is update mode.
+13. Turn the unit off. Hold **buttons 14 and 16** and turn it on. The screen shows `Version Up Mode` when the unit is ready to be updated.
 14. Run `kmupdate.exe` from **the copy**. It should show **Software Version 2.10 (needs update)** and **Latest Software Version 2.16**. If the second number isn't 2.16, close it and check step 12.
 15. Press **Update** and wait for `Update completed!`. Close the updater.
 16. Turn the unit off. Hold **button 16** and turn it on. It should show **SYSTEM 2.16**, **PANEL 1.02** and **VOICE 1.02-**. The dash means the voices need their update.
@@ -92,7 +92,7 @@ Now see [Controls](CONTROLS.md).
 
 These steps were tested on the module early on, from a file that differed from stock only in its version number. Going back from 2.16, and putting the stock voices back, hasn't been tried. Korg says a downgraded unit isn't guaranteed.
 
-25. Turn the unit off. Hold **buttons 14 and 16** and turn it on.
+25. Turn the unit off. Hold **buttons 14 and 16** and turn it on. Wait until the screen shows `Version Up Mode`.
 26. Run `kmupdate.exe` from **Korg's untouched folder**. It shows **Latest Software Version 2.10**, and **Update** is gray.
 27. Open **Config...**, tick **Skip Version Check**, change nothing else, and press **OK**. The box has to be ticked again each time the updater starts.
 28. Press **Update** and wait for `Update completed!`. Close the updater.
