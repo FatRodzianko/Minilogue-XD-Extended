@@ -30,11 +30,21 @@ Good to know:
 
 ## Getting it
 
-This repository contains no Korg firmware files. You make the modified firmware from your own copy of Korg's 2.10 file.
+This repository contains no Korg firmware files. You patch your own copy of Korg's 2.10 file. For now that needs [Python 3](https://www.python.org/downloads/). A web page that does the same is planned.
 
-**For now, that means building it yourself,** with Python and the Arm GNU toolchain. See [Building](docs/BUILDING.md). A simpler patcher, on a web page and in Python, is planned.
+1. Download **System Updater 2.10** from Korg's page for the [keyboard](https://www.korg.com/us/support/download/product/0/811/) or the [module](https://www.korg.com/us/support/download/product/0/819/), and extract it. The file you need from it is `minilogue_xd_SYSTEM_ver0210.vsb`.
+2. Download this repository (**Code > Download ZIP**) and extract it.
+3. Open a terminal in its folder and run this, with the path to your file:
 
-Then follow [Installing](docs/INSTALL.md). It also covers backups, going back to stock, and what to do if something goes wrong.
+   ```
+   python tools/patch.py path/to/minilogue_xd_SYSTEM_ver0210.vsb
+   ```
+
+4. Follow [Installing](docs/INSTALL.md) with the new `minilogue_xd_SYSTEM_ver0216.vsb`. It also covers backups, going back to stock, and what to do if something goes wrong.
+
+The patcher accepts only Korg's unmodified 2.10 file, and only writes a file if it's byte for byte the one that was tested. It doesn't change your file, and nothing is sent anywhere.
+
+You can also [build it from source](docs/BUILDING.md).
 
 Please don't share modified firmware files. They are still mostly Korg's.
 
@@ -56,7 +66,8 @@ More in [Controls](docs/CONTROLS.md).
 | Path | Contents |
 |---|---|
 | `mod/` | The mod's source, in C and assembly. `mod/voice/` is the part for the voice chips. |
-| `tools/` | The build script, the update file tools and the leak check |
+| `patch/` | The compiled mod and its list of changes, as data for the patcher |
+| `tools/` | The patcher, the build script, the update file tools and the leak check |
 | `tests/` | Tests that run Korg's own code, with and without the mod, in an emulator. They need your copy of Korg's file. |
 | `docs/` | [Installing](docs/INSTALL.md), [Controls](docs/CONTROLS.md), [How it works](docs/HOW-IT-WORKS.md), [Building](docs/BUILDING.md) |
 
@@ -68,6 +79,6 @@ The tests use [Unicorn](https://www.unicorn-engine.org/) and [Capstone](https://
 
 ## License
 
-The code and documents in this repository are under the [MIT license](LICENSE). It doesn't cover Korg's firmware, which isn't included. The build script contains a few short byte sequences from the firmware, to check that each change goes in the right place, and some of the mod's code follows or repeats short pieces of Korg's where it connects to it.
+The code and documents in this repository are under the [MIT license](LICENSE). It doesn't cover Korg's firmware, which isn't included. The build script and the patch data contain a few short byte sequences from the firmware, to check that each change goes in the right place, and some of the mod's code follows or repeats short pieces of Korg's where it connects to it.
 
 KORG and minilogue are trademarks of their owner. This project is not affiliated with or endorsed by Korg.

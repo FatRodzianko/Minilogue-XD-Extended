@@ -1,5 +1,7 @@
 # Building
 
+You only need this to change or check the mod. To install it, the [patcher](../README.md#getting-it) is enough.
+
 ## What you need
 
 - **Python 3.** 3.15 was used. Older versions haven't been tried.
@@ -41,11 +43,21 @@ On Linux or Mac:
 XD_VSB=/path/to/minilogue_xd_SYSTEM_ver0210.vsb python3 tests/run_all.py
 ```
 
-All 130 tests should pass, in about one to three minutes. Two of them fail if your compiler gives a different file than the tested one.
+All 152 tests should pass, in about two to four minutes. A few of them fail if your compiler gives a different file than the tested one.
 
 The emulator doesn't cover sound, real timing, the real panel, or the transfer to the unit.
 
 `tests/stock_baseline.json` holds what stock does, as hashes and short messages. `tests/screens.json` holds hashes of the approved screens.
+
+## The patch data
+
+`tools/patch.py` doesn't compile anything. It reads `patch/extended-2.16.json`, which holds the compiled mod and every change. After changing anything in `mod/` or `tools/build_mod.py`, make it again:
+
+```
+python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb --data
+```
+
+This only works if the result is the tested file, whose SHA-256 is in `TESTED` in `tools/build_mod.py`. Change that only after testing your build on a unit. `tests/test_patch.py` fails if the data and the source don't match.
 
 ## The load meter
 
@@ -81,6 +93,8 @@ It looks for firmware, personal paths and e-mail addresses in the files git woul
 
 | File | Does |
 |---|---|
+| `tools/patch.py` | The patcher for users |
+| `tools/patching.py` | Applies the changes and does the checks, for both the patcher and the build script |
 | `tools/build_mod.py` | Compiles the mod and puts it into Korg's file. `patches()` and `voice_patches()` list every changed place. |
 | `tools/xdfw.py` | Unpacks, repacks and checks an update file |
 | `tools/sqez.py` | Packs and unpacks the images inside it |

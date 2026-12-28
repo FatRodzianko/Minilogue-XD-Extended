@@ -2,7 +2,7 @@
 
   python tools/leak_check.py [FOLDER]
 
-Checks what git has staged or committed, or every file that .gitignore's folders don't cover if
+Checks what git has staged or committed and any new files, or every file that .gitignore's folders don't cover if
 FOLDER isn't a git repository. It refuses:
   - any file that isn't one of the expected kinds, isn't plain text, or is unusually large
   - the user name and home folder of whoever runs it, and e-mail addresses
@@ -25,7 +25,9 @@ NAMES = {'LICENSE', '.gitignore', '.gitattributes'}
 SKIP = {'.git', '__pycache__', 'build', 'mockups', 'flash', 'research', 'backup', 'samples', '.venv', 'venv'}
 BIGGEST = 100_000
 RUN = 16                                                # shorter ones are menu words and single instructions
-KNOWN = {b'Update complete!'}                           # screen texts the tests look for
+# Texts that are the same in Korg's firmware: one the tests look for, and the words of our own menu
+KNOWN = (b'Update complete!', b'\0All\0VCO1+2\0VCO2\0Multi\0',
+         b'\0EG Sustain\0EG Release\0')
 
 
 def files(root):
@@ -35,6 +37,9 @@ def files(root):
             return subprocess.run(['git', '-C', root, *a], capture_output=True, check=True).stdout
         for n in git('ls-files', '-z').decode().split('\0')[:-1]:
             yield n, git('show', ':' + n)
+        for n in git('ls-files', '-z', '--others', '--exclude-standard').decode().split('\0')[:-1]:
+            with open(os.path.join(root, n), 'rb') as f:
+                yield n, f.read()
         return
     for d, dirs, names in os.walk(root):
         dirs[:] = [x for x in dirs if x not in SKIP]
@@ -80,7 +85,7 @@ def main(a):
     root = os.path.abspath(a[0]) if a else ROOT
     images, bad, count = korg(), [], 0
     grams = {i[o:o + RUN] for i in images for o in range(len(i) - RUN + 1)} if images else set()
-    grams = {g for g in grams if len(set(g)) > 4} - KNOWN    # not blank or regular filler
+    grams = {g for g in grams if len(set(g)) > 4 and not any(g in k for k in KNOWN)}    # not blank or regular filler
     who = personal()
     for name, raw in files(root):
         count += 1

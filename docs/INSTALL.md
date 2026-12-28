@@ -11,7 +11,7 @@ These steps were tested on one desktop module with Windows 10. See the [status t
 
 ## What you need
 
-- The modified file, `minilogue_xd_SYSTEM_ver0216.vsb`. See [Building](BUILDING.md).
+- The patched file, `minilogue_xd_SYSTEM_ver0216.vsb`. See [Getting it](../README.md#getting-it).
 - Korg's System Updater 2.10 for Windows, from the download page for the [keyboard](https://www.korg.com/us/support/download/product/0/811/) or the [module](https://www.korg.com/us/support/download/product/0/819/). Both pages offer the same version.
 - Korg's Sound Librarian, from the same page, for the backup.
 - Korg's USB-MIDI driver. Korg's update guide asks for the latest version. **On Windows 11 24H2 or later, Korg says not to install it.** Read [Korg's notice](https://www.korg.com/news/2026/0312/) and [its article about the updater](https://support.korguser.net/hc/en-us/articles/56477643904921-The-system-updater-does-not-work-on-Windows-11-24H2-or-later) first.

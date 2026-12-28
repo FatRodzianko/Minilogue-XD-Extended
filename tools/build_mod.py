@@ -2,6 +2,7 @@
 
   python tools/build_mod.py KORG_FILE            writes build/minilogue_xd_SYSTEM_ver0216.vsb
   python tools/build_mod.py KORG_FILE --meter    the 2.15 test build, with the load meter
+  python tools/build_mod.py KORG_FILE --data     also writes patch/extended-2.16.json, for patch.py
 
 KORG_FILE is Korg's minilogue_xd_SYSTEM_ver0210.vsb. It can also be given in XD_VSB.
 
@@ -12,6 +13,7 @@ on Windows, on the PATH, or with its bin folder in ARM_GCC. The tested files wer
 """
 import glob
 import hashlib
+import json
 import os
 import shutil
 import struct
@@ -21,15 +23,16 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'tests')]
-from common import stock  # noqa: E402
+from common import STOCK_SHA256, stock  # noqa: E402
+import patching  # noqa: E402
 import xdfw  # noqa: E402
+from patching import BASE, CODE_END, V_CODE  # noqa: E402
 
-BASE, CODE, CODE_END = 0x08000000, 0x0807CAC0, 0x0807FC00
+CODE = 0x0807CAC0
 VERSION, METER_VERSION = (2, 16), (2, 15)          # with the load meter it's the 2.15 test build
 # The two builds that were flashed and tested on a Module
 TESTED = {False: 'ddd54ade82190b5ac579c18c24ba1592cd2554c0d52da8d31fac40deebae3e3c',
           True: '0ead23a67a0429147d45a23d8ba5616f7a305f0f369998539e1c84519bf5967a'}      # with the load meter
-V_CODE, V_END = 0x0801EEE0, 0x08020000             # unused end of the voice chip's flash
 V_VERSION = (1, 3)                                  # stock is 1.02
 V_LENGTHS, V_COMMANDS = 0x0800D646, 0x0800D748      # packet lengths and handlers by command number
 V_NEW = ((0x06, 7, 'lfo_rate'), (0x07, 10, 'lfo_amounts'), (0x08, 4, 'lfo_wave'),
@@ -172,63 +175,44 @@ def voice_patches(code, syms):
     return p
 
 
-def apply_voice(voice, plist):
-    out = bytearray(voice)
-    for at, old, new in plist:
-        o = at - BASE
-        if len(old) != len(new) or bytes(out[o:o + len(old)]) != old:
-            raise BuildError('unexpected voice bytes at %08x: %s' % (at, bytes(out[o:o + len(old)]).hex()))
-        if at + len(new) > V_END or 0x0800EA04 <= at < V_CODE:
-            raise BuildError('voice patch outside the allowed area at %08x' % at)
-        out[o:o + len(new)] = new
-    return bytes(out)
-
-
-def apply(main, plist):
-    out = bytearray(main)
-    for at, old, new in plist:
-        o = at - BASE
-        if len(old) != len(new) or bytes(out[o:o + len(old)]) != old:
-            raise BuildError('unexpected bytes at %08x: %s' % (at, bytes(out[o:o + len(old)]).hex()))
-        if o < xdfw.BOOT_END or at < CODE_END < at + len(new):
-            raise BuildError('patch outside the allowed area at %08x' % at)
-        out[o:o + len(new)] = new
-    return bytes(out)
-
-
 def build(vsb, src=os.path.join(ROOT, 'mod'), meter=False):
-    code, syms = compile_mod(src, meter=meter)
-    plist = patches(code, syms)
-    head, body = xdfw.split(vsb)
-    s = xdfw.check(vsb)
-    main = apply(body[:xdfw.MAIN], plist)
-    vcode, vsyms = compile_voice(src)
-    vlist = voice_patches(vcode, vsyms)
-    voice = apply_voice(s['voice'], vlist)
-    out = xdfw.build(head, main, body[xdfw.MAIN:], voice, s['progs'], s['panel'])
-    out = xdfw.with_version(out, *(METER_VERSION if meter else VERSION))
-    ok = {0x2A, 0x2B} | {xdfw.HDR + o for a in (xdfw.MARK + 12, xdfw.MAIN_SUM) for o in (a, a + 1)}
-    for at, old, _ in plist:
-        ok.update(range(xdfw.HDR + at - BASE, xdfw.HDR + at - BASE + len(old)))
-    if any(i not in ok for i in range(xdfw.HDR + xdfw.MAIN) if out[i] != vsb[i]):
-        raise BuildError('something else changed')
-    s2 = xdfw.check(out)
-    if s2['voice'] != voice or s2['progs'] != s['progs'] or s2['panel'] != s['panel']:
-        raise BuildError('the packed voice image or factory programs came out wrong')
-    return out, plist, vlist
+    plist = patches(*compile_mod(src, meter=meter))
+    vlist = voice_patches(*compile_voice(src))
+    return patching.make(vsb, plist, vlist, METER_VERSION if meter else VERSION), plist, vlist
+
+
+def source_hash():
+    """Of everything the patch data is made from, whatever the line endings"""
+    files = sorted(glob.glob(os.path.join(ROOT, 'mod', '*.*')) + glob.glob(os.path.join(ROOT, 'mod', 'voice', '*.*')))
+    h = hashlib.sha256()
+    for f in files + [os.path.abspath(__file__)]:
+        with open(f, 'rb') as g:
+            h.update(os.path.relpath(f, ROOT).replace(os.sep, '/').encode() + b'\0' + g.read().replace(b'\r\n', b'\n') + b'\0')
+    return h.hexdigest()
+
+
+def patch_data(vsb, plist, vlist):
+    """What patch.py needs, so that users need no compiler"""
+    return {'format': patching.FORMAT, 'name': 'Minilogue XD Extended',
+            'version': '%d.%02d' % VERSION, 'voice_version': '%d.%02d' % V_VERSION,
+            'stock': {'file': 'minilogue_xd_SYSTEM_ver0210.vsb', 'sha256': STOCK_SHA256},
+            'output': {'file': 'minilogue_xd_SYSTEM_ver%02d%02d.vsb' % VERSION, 'sha256': hashlib.sha256(vsb).hexdigest()},
+            'source_sha256': source_hash(), 'compiler': run(tool('arm-none-eabi-gcc'), '-dumpfullversion').strip(),
+            'main': patching.to_json(plist), 'voice': patching.to_json(vlist)}
 
 
 if __name__ == '__main__':
     args = sys.argv[1:]
     meter = '--meter' in args
-    args = [a for a in args if a != '--meter']
-    if len(args) > 1 or any(a.startswith('-') for a in args):
+    data = '--data' in args
+    args = [a for a in args if a not in ('--meter', '--data')]
+    if len(args) > 1 or meter and data or any(a.startswith('-') for a in args):
         sys.exit(__doc__)
     if args:
         os.environ['XD_VSB'] = args[0]
     try:
         vsb, plist, vlist = build(stock(), meter=meter)
-    except (BuildError, xdfw.FirmwareError) as e:
+    except (BuildError, patching.PatchError) as e:
         sys.exit('ERROR: %s' % e)
     d = os.path.join(ROOT, 'build')
     os.makedirs(d, exist_ok=True)
@@ -246,3 +230,12 @@ if __name__ == '__main__':
         print('It is byte for byte the file that was tested on a Module.')
     else:
         print('WARNING: this is not the file that was tested on a Module. The source or the compiler differs.')
+        if data:
+            sys.exit('ERROR: patch data is only made from the tested file')
+    if data:
+        name = os.path.join(ROOT, 'patch', 'extended-%d.%02d.json' % VERSION)
+        os.makedirs(os.path.dirname(name), exist_ok=True)
+        with open(name, 'w', encoding='utf-8', newline='\n') as f:
+            json.dump(patch_data(vsb, plist, vlist), f, indent=1)
+            f.write('\n')
+        print('wrote', name)

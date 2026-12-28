@@ -21,10 +21,10 @@ def jobs():
         cls = None
         with open(f) as src:
             for line in src:
-                m = re.match(r'class (\w+)\((?:unittest|test_main)', line)
+                m = re.match(r'class (\w+)\((?:unittest|test_main|Case\))', line)
                 if m:
                     cls = m.group(1)
-                    split = 'test_tools' in f or 'test_timing' in f
+                    split = any(n in f for n in ('test_tools', 'test_timing', 'test_patch'))
                     if not split:
                         yield f, cls
                 m = re.match(r'    def (test_\w+)', line)
