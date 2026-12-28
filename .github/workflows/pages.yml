@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -26,8 +27,23 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 web/stage.py _site
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - id: upload
+        uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      # GitHub can take a moment to list a new upload, and deploy-pages stops if it isn't there yet.
+      - name: Wait until GitHub lists the upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ steps.upload.outputs.artifact_id }}
+        run: |
+          for i in $(seq 24); do
+            ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].id' || true)
+            if grep -qx "$ARTIFACT" <<< "$ids"; then echo "Listed on try $i"; sleep 5; exit 0; fi
+            echo "Try $i: not listed yet"
+            sleep 5
+          done
+          echo "::error::GitHub didn't list the upload within two minutes. Run the job again."
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@v4
