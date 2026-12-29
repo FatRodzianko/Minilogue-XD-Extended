@@ -13,15 +13,14 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import ROOT, stock  # noqa: E402
-import build_mod  # noqa: E402
 import patch  # noqa: E402
+import test_patch  # noqa: E402
 import patching  # noqa: E402
 import sqez  # noqa: E402
 import xdfw  # noqa: E402
 
 STOCK = stock()
-with open(patch.DATA, encoding='utf-8') as _f:
-    DATA = json.load(_f)
+DATA, DATA_FILE = test_patch.DATA, test_patch.DATA_FILE
 
 
 class Case(unittest.TestCase):
@@ -52,33 +51,59 @@ class Case(unittest.TestCase):
 class Same(Case):
     def test_makes_the_tested_file(self):
         out = os.path.join(self.dir, 'out')
-        self.assertTrue(self.js([{'do': 'patch', 'input': self.write(STOCK), 'data': patch.DATA, 'out': out}])[0].get('ok'))
+        self.assertTrue(self.js([{'do': 'patch', 'input': self.write(STOCK), 'data': DATA_FILE, 'out': out}])[0].get('ok'))
         with open(out, 'rb') as f:
-            self.assertEqual(hashlib.sha256(f.read()).hexdigest(), build_mod.TESTED[False])
+            self.assertEqual(hashlib.sha256(f.read()).hexdigest(), DATA['output']['sha256'])
 
     def test_same_message_for_every_file(self):
         def flip(at):
             return STOCK[:at] + bytes([STOCK[at] ^ 1]) + STOCK[at + 1:]
-        data = patching.load(patch.DATA)
-        new = patching.patch(STOCK, data)
-        cases = [STOCK, new, new[:-1], b'', b'x', b'hello' * 99, STOCK[:4], STOCK[:20], STOCK[:0x2B], STOCK[:0x2C], STOCK[:-1],
+        path, second = test_patch.two_versions(self.dir)
+        versions = patching.load_all(path)
+        new = patching.patch(STOCK, versions[0])
+        cases = [STOCK, new, second, new[:-1], b'', b'x', b'hello' * 99, STOCK[:4], STOCK[:20], STOCK[:0x2B], STOCK[:0x2C], STOCK[:-1],
                  STOCK + b'\0', b'PK\3\4' + STOCK, bytes(4096) + b'koly' + bytes(508), b'koly' + bytes(508), b'koly' + bytes(300),
                  STOCK[:16] + b'prologue\0\0\0\0' + STOCK[28:], STOCK[:16] + b'minilogue\0\0\0' + STOCK[28:],
                  STOCK[:28] + b'\0x\0\0' + STOCK[32:]]
         cases += [flip(a) for a in (0x30, 0x100, 0x9100, 0x90100, len(STOCK) - 1)]
         cases += [xdfw.with_version(STOCK, *v) for v in ((2, 9), (2, 1), (1, 99), (0, 0), (2, 11), (2, 16), (3, 0), (9, 99))]
-        got = self.js([{'do': 'identify', 'input': self.write(c), 'data': patch.DATA} for c in cases])
+        got = self.js([{'do': 'identify', 'input': self.write(c), 'data': path} for c in cases])
         seen = set()
         for c, r in zip(cases, got):
             try:
-                patching.identify(c, data)
+                patching.identify(c, versions)
                 want = {'ok': True}
             except patching.WrongFile as e:
                 want = {'kind': 'WrongFile', 'message': str(e)}
             r.pop('untouched')
             self.assertEqual(r, want)
-            seen.add(re.sub(r'\d\.\d\d\. ', '', want.get('message', '')))
+            seen.add(re.sub(r'\d\.\d\d(\. | of)', '', want.get('message', '')))
         self.assertEqual(len(seen), 10)                         # every message, and the right file
+
+    def test_same_versions(self):
+        real, (path, _) = patch.LIST, test_patch.two_versions(self.dir)
+        for p, r in zip((real, path), self.js([{'do': 'list', 'input': self.write(b''), 'data': p} for p in (real, path)])):
+            self.assertEqual(r.get('versions'), [[d['version'], d['title'], d['about'], d['output']['sha256']]
+                                                 for d in patching.load_all(p)], r)
+        with open(path, encoding='utf-8') as f:
+            bad = test_patch.BAD_LISTS(json.load(f))
+        jobs = []
+        for i, b in enumerate(bad):
+            p = os.path.join(self.dir, 'bad%d.json' % i)
+            with open(p, 'w', encoding='utf-8') as f:
+                f.write(b)
+            jobs.append({'do': 'list', 'input': self.write(b''), 'data': p})
+        for r in self.js(jobs):
+            self.assertEqual(r.get('kind'), 'PatchError', r)
+            self.assertIn('the list of versions is damaged or missing', r['message'])
+
+    def test_page(self):
+        """The folder for the web page holds the list, every version's data, and nothing else."""
+        out = os.path.join(self.dir, 'site')
+        p = subprocess.run([sys.executable, os.path.join(ROOT, 'web', 'stage.py'), out], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(sorted(os.listdir(out)), sorted(['index.html', 'style.css', 'app.js', 'patcher.js', 'versions.json'] +
+                                                         [e['data'] for e in test_patch.ENTRIES]))
 
     def test_packs_like_python(self):
         rnd = random.Random(1)
@@ -129,7 +154,7 @@ class Faults(Case):
             with open(script, 'w', encoding='utf-8') as f:
                 f.write(s.replace(a, b))
             out = os.path.join(self.dir, 'never')
-            r = self.js([{'do': 'patch', 'input': self.write(STOCK), 'data': patch.DATA, 'out': out}], script)[0]
+            r = self.js([{'do': 'patch', 'input': self.write(STOCK), 'data': DATA_FILE, 'out': out}], script)[0]
             self.assertNotIn('ok', r, a)
             self.assertFalse(os.path.exists(out))
 

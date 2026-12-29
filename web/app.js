@@ -1,10 +1,10 @@
 // The page: choose Korg's file, patch it, download the result. patcher.js does the patching.
-import { WrongFile, identify, load, patch } from "./patcher.js";
+import { WrongFile, identify, loadAll, patch } from "./patcher.js";
 
-const DATA = "extended-2.16.json";
+const LIST = "versions.json";
 const MOST = 16 << 20;                                  // enough to recognize any file
 const $ = (id) => document.getElementById(id);
-const state = { data: null, input: null, url: null, turn: 0 };
+const state = { versions: null, data: null, input: null, url: null, turn: 0, job: 0 };
 
 function show(el, kind, text, title) {
   el.className = `msg ${kind}`;
@@ -21,6 +21,7 @@ const fault = (e) => "Something went wrong, so there's no file to download. This
   `Please report it on GitHub with this text: ${e.message}`;
 
 function clearResult() {
+  state.job++;                                          // a file still being made is dropped
   if (state.url) URL.revokeObjectURL(state.url);
   state.url = null;
   for (const id of ["result-status", "facts", "download"]) $(id).hidden = true;
@@ -49,7 +50,7 @@ async function choose(file) {
     } catch {
       throw new WrongFile("The browser couldn't read this. Choose the file itself, not a folder.");
     }
-    await identify(bytes, state.data);
+    await identify(bytes, state.versions);
   } catch (e) {
     kind = "bad";
     text = e instanceof WrongFile ? e.message : fault(e);
@@ -61,8 +62,9 @@ async function choose(file) {
 }
 
 async function run() {
-  const turn = state.turn, status = $("result-status"), { data } = state;
+  const status = $("result-status"), { data } = state;
   clearResult();
+  const { job } = state;
   $("patch").disabled = true;
   show(status, "info", "Patching...");
   await new Promise((r) => setTimeout(r, 50));          // let the page draw that first
@@ -70,12 +72,12 @@ async function run() {
   try {
     out = await patch(state.input, data);               // only ever the tested file, byte for byte
   } catch (e) {
-    if (turn !== state.turn) return;
+    if (job !== state.job) return;
     show(status, "bad", fault(e));
     ready();
     return;
   }
-  if (turn !== state.turn) return;
+  if (job !== state.job) return;
   show(status, "ok", "Done. This is byte for byte the file that was tested on a module.");
   $("patch").hidden = $("patch-hint").hidden = true;
   $("facts").replaceChildren(...[
@@ -96,6 +98,31 @@ async function run() {
   a.download = data.output.file;
   a.hidden = false;
   a.focus({ preventScroll: true });
+}
+
+function select(data) {
+  state.data = data;
+  for (const el of document.querySelectorAll(".v-system")) el.textContent = `SYSTEM ${data.version}`;
+  for (const el of document.querySelectorAll(".v-voice")) el.textContent = `VOICE ${data.voice_version}`;
+  clearResult();
+  ready();
+}
+
+function setupVersions() {
+  for (const data of state.versions) {
+    const label = document.createElement("label"), input = document.createElement("input");
+    const title = document.createElement("strong"), about = document.createElement("span");
+    input.type = "radio";
+    input.name = "version";
+    input.checked = data === state.versions[0];
+    input.addEventListener("change", () => select(data));
+    title.textContent = `${data.version}: ${data.title}`;
+    about.textContent = data.about;
+    label.append(input, title, about);
+    $("versions").append(label);
+  }
+  $("versions").hidden = state.versions.length < 2;     // nothing to choose
+  select(state.versions[0]);
 }
 
 function setupTheme() {
@@ -132,14 +159,18 @@ async function main() {
   $("file").disabled = true;
   try {
     if (!globalThis.crypto?.subtle) throw new Error("this browser can't check files here. Open the page over https");
-    const r = await fetch(DATA, { cache: "no-cache" });
-    if (!r.ok) throw new Error(`the patch data didn't load (${r.status})`);
-    state.data = load(await r.text());
+    const read = async (name) => {
+      const r = await fetch(name, { cache: "no-cache" });
+      if (!r.ok) throw new Error(`${name} didn't load (${r.status})`);
+      return r.text();
+    };
+    state.versions = await loadAll(await read(LIST), read);
   } catch (e) {
     $("load-error").textContent = `The patcher couldn't start: ${e.message}. Reload the page to try again.`;
     $("load-error").hidden = false;
     return;
   }
+  setupVersions();
   setupDrop();
   $("patch").addEventListener("click", run);
   $("file").disabled = false;

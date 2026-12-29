@@ -41,7 +41,7 @@ class VoiceUpdate(unittest.TestCase):
         return x
 
     def test_sends_the_new_voice_image(self):
-        for vsb, version in ((T.VSB, b'\1\3'), (stock(), b'\1\2')):
+        for vsb, version in ((T.VSB, b'\1\6'), (stock(), b'\1\2')):
             x = self.run_it(vsb)
             voice = xdfw.check(vsb)['voice']
             image = b''.join(d for k, m, d in x.sent if k == 'image')

@@ -5,6 +5,8 @@ one for the voice chips. Nothing here needs the compiler.
 """
 import hashlib
 import json
+import os
+import re
 
 import sqez
 import xdfw
@@ -98,6 +100,28 @@ def load(path):
     return d
 
 
+def load_all(path):
+    """The versions on offer, from patch/versions.json, each with its patch data. The first is the default."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            entries = json.load(f)
+        out = []
+        for e in entries:
+            if not all(isinstance(e[k], str) and e[k] for k in ('version', 'title', 'about', 'data')):
+                raise ValueError('an entry is incomplete')
+            if not re.fullmatch(r'[\w-][\w.-]*', e['data'], re.ASCII):
+                raise ValueError('not a file name: %s' % e['data'])
+            d = load(os.path.join(os.path.dirname(path), e['data']))
+            if d['version'] != e['version']:
+                raise ValueError('%s is %s, not %s' % (e['data'], d['version'], e['version']))
+            out.append({**d, 'title': e['title'], 'about': e['about']})
+        if not out or len({d['version'] for d in out}) < len(out) or len({d['stock']['sha256'] for d in out}) > 1:
+            raise ValueError('the versions do not fit together')
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise PatchError('the list of versions is damaged or missing (%s)' % e) from e
+    return out
+
+
 def patch(vsb, data):
     """Korg's file to the tested file, byte for byte, or PatchError."""
     if hashlib.sha256(vsb).hexdigest() != data['stock']['sha256']:
@@ -110,14 +134,15 @@ def patch(vsb, data):
 
 # ---- which file did the user choose? ----
 
-def identify(b, data):
+def identify(b, versions):
     """Returns if b is Korg's unmodified file. Otherwise raises WrongFile with a message that helps."""
-    want = data['stock']['file']
+    want = versions[0]['stock']['file']
     digest = hashlib.sha256(b).hexdigest()
-    if digest == data['stock']['sha256']:
+    if digest == versions[0]['stock']['sha256']:
         return
-    if digest == data['output']['sha256']:
-        raise WrongFile("This file is already patched. It's ready to install.")
+    for d in versions:
+        if digest == d['output']['sha256']:
+            raise WrongFile("This file is already patched, to version %s of this mod. It's ready to install." % d['version'])
     if b[:4] == b'PK\3\4':
         raise WrongFile('This is a zip file. Extract it first, then choose %s from the extracted folder.' % want)
     if b[-512:-508] == b'koly':

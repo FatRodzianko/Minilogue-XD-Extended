@@ -183,6 +183,25 @@ main.wrap {
 .drop-main { font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
 .drop-sub { color: var(--pt-gray); font-size: 0.85rem; }
 
+/* Which version: only shown if there's more than one. */
+.versions { border: 0; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.versions legend { padding: 0; margin-bottom: 6px; }
+.versions label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  background: var(--pt-black);
+  color: var(--pt-cyan);
+  box-shadow: inset 2px 2px 0 var(--pt-shade), inset -2px -2px 0 var(--pt-white);
+}
+.versions strong { color: var(--pt-yellow); }
+.versions span { grid-column: 2; font-size: 0.88rem; }
+.versions input { accent-color: var(--pt-blue); margin: 0; align-self: center; }
+.versions label:has(:checked) { outline: 2px solid var(--pt-yellow); outline-offset: -6px; }
+.versions label:focus-within { outline: 2px solid var(--pt-red); outline-offset: -6px; }
+
 /* ---- buttons -------------------------------------------------------------------- */
 
 button, .button {

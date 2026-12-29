@@ -16,13 +16,13 @@ The build script finds the toolchain in its usual folder on Windows or on the PA
 python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb
 ```
 
-This writes `build/minilogue_xd_SYSTEM_ver0216.vsb`. The script doesn't change Korg's file, and it never touches the unit. It stops if Korg's file isn't exactly 2.10, if a place to be changed doesn't hold the expected bytes, or if anything else would change.
+This writes `build/minilogue_xd_SYSTEM_ver0219.vsb`. The script doesn't change Korg's file, and it never touches the unit. It stops if Korg's file isn't exactly 2.10, if a place to be changed doesn't hold the expected bytes, or if anything else would change.
 
 **The last line must say:**
 
 > It is byte for byte the file that was tested on a Module.
 
-The file's SHA-256 is then `ddd54ade82190b5ac579c18c24ba1592cd2554c0d52da8d31fac40deebae3e3c`. If you get a warning instead, nobody has tested your file on a unit.
+The file's SHA-256 is then `27fbabc63180638387ed888ab1c1a6076461129db396f12a5deae16aa53338a0`. If you get a warning instead, nobody has tested your file on a unit.
 
 Next: [Installing](INSTALL.md).
 
@@ -43,7 +43,7 @@ On Linux or Mac:
 XD_VSB=/path/to/minilogue_xd_SYSTEM_ver0210.vsb python3 tests/run_all.py
 ```
 
-All 157 tests should pass, in about two to four minutes. A few of them fail if your compiler gives a different file than the tested one.
+All 185 tests should pass. After you change the mod, those that need the new version tested on a unit are skipped as long as `TESTED` is `None` for it. It takes two to four minutes. A few of them fail if your compiler gives a different file than the tested one.
 
 The emulator doesn't cover sound, real timing, the real panel, or the transfer to the unit.
 
@@ -51,13 +51,19 @@ The emulator doesn't cover sound, real timing, the real panel, or the transfer t
 
 ## The patch data
 
-`tools/patch.py` doesn't compile anything. It reads `patch/extended-2.16.json`, which holds the compiled mod and every change. After changing anything in `mod/` or `tools/build_mod.py`, make it again:
+`tools/patch.py` doesn't compile anything. It reads `patch/extended-2.19.json`, which holds the compiled mod and every change. After changing anything in `mod/` or `tools/build_mod.py`, make it again:
 
 ```
 python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb --data
 ```
 
 This only works if the result is the tested file, whose SHA-256 is in `TESTED` in `tools/build_mod.py`. Change that only after testing your build on a unit. `tests/test_patch.py` fails if the data and the source don't match.
+
+### Offering another version
+
+`patch/versions.json` lists the versions that both patchers offer. To add one, put its data file into `patch/` and add an entry with its version, a title, a sentence about it and the file's name. The web page then asks which one to make, and `tools/patch.py` needs `--version`. The first entry is the one the web page starts with.
+
+The files already on offer must stay byte for byte the same. The patchers check that each time.
 
 ## The web page
 
@@ -76,14 +82,10 @@ Then open `http://localhost:8000`. The first command puts the page and the patch
 python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb --meter
 ```
 
-This makes a test build with version 2.15. SHIFT + EG INT then shows, for example, `CPU 85%  LATE 0`, for the time since the last reading:
+This makes the 2.18 test build: 2.19 with load meters. While you hold SHIFT, EG INT shows one of two readings, each for the time since the last reading. In this build, SHIFT + EG INT doesn't change EG INT.
 
-- **CPU** is the longest time the effects took for one block of sound, as a share of the time available.
-- **LATE** counts the blocks that weren't finished in time.
-
-Ignore the first reading after loading a program. Loading always shows a high value. In this build, SHIFT + EG INT doesn't change EG INT.
-
-2.15 is a lower number than 2.16, so going from 2.16 to 2.15 needs **Skip Version Check** in Korg's updater. The voice firmware is the same in both.
+- **Left half of the knob: the main chip**, for example `CPU 85%  LATE 0`. CPU is the longest time the effects took for one block of sound, as a share of the time available. LATE counts the blocks that weren't finished in time. Ignore the first reading after loading a program. Loading always shows a high value.
+- **Right half: the voice chips**, for example `VCE 82%  LATE 0`, the highest of the four voices. `VCE --` means that not all voices have been asked since the last reading, so wait a second. `VCE FULL` means that a voice had no time to answer.
 
 ## Changing the mod
 

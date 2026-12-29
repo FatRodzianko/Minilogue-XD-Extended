@@ -79,22 +79,25 @@ The mod's code is 5,691 bytes at `0x0807cac0`, in a gap of 12.6 KB. Its data is 
 
 The menu entries use numbers `0xe0` to `0xea`. Korg's parameter table isn't extended, because its size is built into many functions.
 
-The load meter adds `0x0801291a`, `0x0801297a` and `0x080125aa`. It's not in 2.16.
+`0x080280f0` and `0x08028128` give the sending task a stack of 768 bytes at `0x20015a00`. Its own had 400, and LFO2's restarts came within 32 bytes of the end. **[run]**
+
+The load meters add `0x0801291a`, `0x0801297a`, `0x080125aa`, `0x0802a318` and `0x08029fa0`. They're only in the test build.
 
 ### Voice chip
 
-1,192 bytes of code at `0x0801eee0`, and 40 bytes of data at `0x2000dc00`.
+The code is at `0x0801eee0`. The main loop's part of the data is at `0x2000dc00`. What the control interrupt needs lies in unused bytes of Korg's own VCO and LFO records, so no extra address has to be loaded. **[run]**
 
 | Address | Change |
 |---|---|
+| `0x080057d0` | The flash's instruction and data caches are switched on. Korg leaves them off. Prefetch stays off, as ST's errata ES0222 asks for where the ADC has to be accurate. |
 | `0x08000880` | VCO pitch and shape, when LFO2 is on either VCO |
-| `0x08000b12` | LFO2 itself, and the sum of both LFOs for cutoff and the multi engine |
+| `0x08000b54` | LFO2 itself, added to what Korg's code has just put out for LFO1. LFO2 has one target at a time. |
 | `0x08000c04` | LFO2's phase moves on while the voice is silent |
 | `0x08000e3e`, `0x08000eae` | New pitch and shape values wait for the interrupt when LFO2 is on that VCO |
 | `0x08000f06` | Shape curve |
 | `0x08002746`, `0x0800344c` | Restart at a new note |
 | Command tables | Five new commands. `0x39` and `0x4D` go through our code. |
-| `0x080001fc` | Version 1.03 |
+| `0x080001fc` | Version 1.06, or 1.05 in the test build |
 
 ## Storage in programs
 
@@ -154,13 +157,14 @@ The timer interrupt that follows the LFO cycles runs 31,250 times a second, in t
 
 Anything added to the main chip's interrupts has to fit in what's left. Measure it with the [load meter](BUILDING.md#the-load-meter) and heavy effects.
 
-**The voice chip has room.** Its control interrupt has 1,024 cycles. These are estimates from the emulator, rounded up:
+**The voice chip can run out of time too.** With 2.16, a heavy sound with LFO2 on may leave its main loop no time, and then notes don't end. These are figures for program 29 with four notes, from a private model of the unit at its slower setting. **[run]**
 
-| | Longest, cycles | Average |
+| | Voice chip load | Control interrupt's share |
 |---|---|---|
-| Stock, LFO1 on | 534 | 46.4 % |
-| Mod, LFO2 off | 576 | 49.3 % |
-| Mod, both on every target | 683 | 56.1 % |
+| Stock | 89 % | 35.8 % |
+| 2.16, LFO2 on pitch | 105 % | 44.8 % |
+| 2.19, LFO2 off | 74 % | 34.6 % |
+| 2.19, LFO2 on pitch | 82 % | 39.3 % |
 
 ## How it was tested
 
@@ -172,7 +176,7 @@ Anything added to the main chip's interrupts has to fit in what's left. Measure 
 - Korg's own voice update routine sends exactly the new voice image.
 - The new screens match the approved ones, pixel for pixel.
 
-**On one module:** both updates, the envelope types, LFO2's targets, BPM mode, one-shot with Key Sync, saving, the librarian, a few programs with user oscillators, and heavy effects.
+**On one module:** both updates, going back to stock, the envelope types, LFO2's targets, BPM mode, one-shot with Key Sync, saving, the librarian, a few programs with user oscillators, and heavy effects.
 
 ## Not verified
 
@@ -181,7 +185,6 @@ Anything added to the main chip's interrupts has to fit in what's left. Measure 
 - LFO2's Voice Sync, and LFO1 against LFO2, by ear
 - Most user oscillators and effects
 - Many hours of use
-- Going back to stock from this version. Only an early build that differed in its version number was tried.
 
 ## Room for more
 

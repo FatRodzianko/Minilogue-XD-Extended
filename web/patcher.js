@@ -539,14 +539,43 @@ export function load(text) {
   }
 }
 
+/** The versions on offer, from versions.json, each with its patch data. The first is the default.
+    read(name) gives the text of a data file. */
+export async function loadAll(text, read) {
+  try {
+    const out = [];
+    for (const e of JSON.parse(text)) {
+      for (const k of ["version", "title", "about", "data"]) {
+        if (typeof e[k] !== "string" || !e[k]) throw new Error("an entry is incomplete");
+      }
+      if (!/^[\w-][\w.-]*$/.test(e.data)) throw new Error(`not a file name: ${e.data}`);
+      const d = load(await read(e.data));
+      if (d.version !== e.version) throw new Error(`${e.data} is ${d.version}, not ${e.version}`);
+      out.push({ ...d, title: e.title, about: e.about });
+    }
+    const count = (f) => new Set(out.map(f)).size;
+    if (!out.length || count((d) => d.version) < out.length || count((d) => d.stock.sha256) > 1) {
+      throw new Error("the versions do not fit together");
+    }
+    return out;
+  } catch (e) {
+    if (e instanceof PatchError) throw e;
+    throw new PatchError(`the list of versions is damaged or missing (${e.message})`);
+  }
+}
+
 // ---- which file did the user choose? ----
 
 /** Returns if b is Korg's unmodified file. Otherwise throws WrongFile with a message that helps. */
-export async function identify(b, data) {
-  const want = data.stock.file, digest = await sha256(b);
+export async function identify(b, versions) {
+  const want = versions[0].stock.file, digest = await sha256(b);
   const text = (lo, hi) => String.fromCharCode(...b.subarray(lo, hi));
-  if (digest === data.stock.sha256) return;
-  if (digest === data.output.sha256) throw new WrongFile("This file is already patched. It's ready to install.");
+  if (digest === versions[0].stock.sha256) return;
+  for (const d of versions) {
+    if (digest === d.output.sha256) {
+      throw new WrongFile(`This file is already patched, to version ${d.version} of this mod. It's ready to install.`);
+    }
+  }
   if (text(0, 4) === "PK\x03\x04") {
     throw new WrongFile(`This is a zip file. Extract it first, then choose ${want} from the extracted folder.`);
   }

@@ -260,7 +260,7 @@ u32 mod_knob(u32 param, u32 v)
 #ifdef METER
     if (param == P_EG_INT && shift_held()) {
         KNOB_LAST[param] = UNKNOWN;
-        meter_show();
+        meter_knob(v);
         return 1;
     }
 #endif

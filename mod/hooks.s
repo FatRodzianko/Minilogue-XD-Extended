@@ -174,6 +174,21 @@ ENTRY h_block_done
     strb.w r3, [r8, #0x1c]
     KEEP meter_done
     bx lr
+
+@ 0x0802A318, a call at the end of a round of Korg's questions to the voices
+ENTRY h_ask
+    BEFORE korg_asked voices_ask
+
+@ 0x08029FA0, an answer from a voice. Replaces "ldrb r3, [r1, #1]; subs r3, #0x70". r1 = answer
+ENTRY h_answer
+    ldrb r3, [r1, #1]
+    subs r3, #0x70
+    cmp r3, #1                      @ 0x71, which Korg's code ignores
+    beq 1f
+    GOTO 08029FA4
+1:  mov r0, r1
+    bl voices_answer
+    pop {r3, r4, r5, r6, r7, pc}    @ as Korg's function does
 .endif
 
 @ 0x080278EC, the sending task waits for work

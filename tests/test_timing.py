@@ -51,13 +51,14 @@ class Cost(unittest.TestCase):
 
 
 class Meter(unittest.TestCase):
-    """The 2.15 test build, which has the load meter"""
+    """The 2.18 test build, which has the load meters"""
 
     @classmethod
     def setUpClass(cls):
         cls.vsb = T.build_mod.build(T.STOCK, meter=True)[0]
         cls.main = main_part(cls.vsb)
 
+    @unittest.skipIf(T.build_mod.TESTED[True] is None, 'this version has not been tested on a Module')
     def test_is_the_file_that_was_flashed(self):
         self.assertEqual(hashlib.sha256(self.vsb).hexdigest(), T.build_mod.TESTED[True])
 
@@ -68,7 +69,6 @@ class Meter(unittest.TestCase):
         self.assertNotEqual(self.main[a:b], T.STOCK_MAIN[a:b])
         self.assertNotIn(b'LATE ', T.MAIN)
         self.assertIn(b'LATE ', self.main)
-        self.assertEqual(xdfw.check(T.VSB)['voice'], xdfw.check(self.vsb)['voice'])
 
     def setUp(self):
         self.x = x = Two(self.main)
@@ -89,7 +89,7 @@ class Meter(unittest.TestCase):
 
     def look(self):
         self.x.popups.clear()
-        self.x.knob('EG INT', T.raw(500), 1)
+        self.x.knob('EG INT', T.raw(100), 1)
         return self.x.popups[-1][1:3]
 
     def test_blocks(self):

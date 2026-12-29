@@ -1,19 +1,26 @@
-@ Layout of the extra LFOs' state, shared by hooks.s and lfo.c (which checks it).
-@ The voice chip clears this RAM at power-on, and nothing in Korg's code uses it.
-    .equ LFOS,      0x2000DC00
-    .equ ON_PITCH,  0      @ byte per VCO: added to its pitch
-    .equ ON_SHAPE,  2      @ byte per VCO: added to its shape
-    .equ ON_MPITCH, 4      @ multi engine
-    .equ ON_MSHAPE, 5
-    .equ WAVE,      6      @ 0 square, 1 triangle, 2 saw
-    .equ ONESHOT,   7
-    .equ RUNNING,   8
-    .equ KEYSYNC,   9
-    .equ BUSY,      11     @ 0: nothing uses this LFO, only its phase moves on
-    .equ PHASE,     12
-    .equ RATE,      16
-    .equ A_PITCH,   20
-    .equ A_CUTOFF,  24
-    .equ A_SHAPE,   28
-    .equ O_PITCH,   32
-    .equ O_SHAPE,   36
+@ Where LFO2 lives, shared by hooks.s and lfo.c (which checks it).
+@ What the control interrupt needs lies in gaps of Korg's own records, so that it's reached from the
+@ registers Korg's code has loaded already. Nothing in Korg's code uses these bytes, and all of this
+@ RAM is cleared at power-on.
+    .equ L_AMOUNT,  -4     @ from 0x20008910 (r7 in the interrupt, r5 in its VCO part)
+    .equ L_PHASE,   4
+    .equ L_RATE,    8
+    .equ L_OUT,     12     @ what LFO2 adds now to the pitch or to the shape
+    .equ L_KIND,    6      @ from 0x20008970, LFO1's record (r5): what LFO2 moves
+    .equ L_MODE,    7      @ 0 square, 1 triangle, 2 saw, + ONESHOT; STOPPED
+    .equ ONESHOT,   4
+    .equ STOPPED,   8
+    .equ V_LFOS,    0x10   @ from a VCO's record, a byte each: LFO1 and LFO2...
+    @ ...bit 0: LFO1 on its pitch, 8: LFO1 on its shape, 16: LFO2 on its pitch, 24: LFO2 on its shape
+
+    .equ K_NONE,    0      @ only the phase moves on
+    .equ K_FOLLOW,  1      @ no amount, but a one-shot has to end in time
+    .equ K_CUTOFF,  2
+    .equ K_PITCH,   3
+    .equ K_MPITCH,  4      @ VCO pitch and that of the multi engine
+    .equ K_SHAPE,   5
+    .equ K_MSHAPE,  6
+
+    .equ LFOS,      0x2000DC00     @ the main loop's part
+    .equ KEYSYNC,   0
+    .equ START,     1      @ L_MODE at a restart

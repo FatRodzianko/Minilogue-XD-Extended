@@ -1,30 +1,48 @@
 /* The voice chip's side of LFO2: its commands and settings. The sound is made in hooks.s.
  *
  * Commands (after the voice mask and the command number, 7 bits per byte, low bits first).
- * n = 0 is LFO2. A third LFO would be n = 1, so it needs no new commands.
+ * n = 0 is LFO2.
  *   0x06  n, rate (4 bytes)                        as Korg's 0x38
- *   0x07  n, pitch (3), cutoff (2), shape (2)      as Korg's 0x39
+ *   0x07  n, pitch (3), cutoff (2), shape (2)      as Korg's 0x39, but only one of them may be on
  *   0x08  n, bits 0-1 wave, 2 one-shot (as Korg's 0x3A), 3 restart at every note
  *   0x09  n, targets                               as Korg's 0x4D
  *   0x0A  n                                        restart now
+ *
+ * LFO2 has one target at a time, as LFO1 has on the panel. That keeps the control interrupt short.
+ * If a packet holds several amounts, the first one counts, in the order pitch, shape, cutoff.
  */
 #include <stddef.h>
 #include <stdint.h>
 
-typedef struct {
-    uint8_t on_pitch[2], on_shape[2], on_mpitch, on_mshape; /* target chosen and amount not 0 */
-    uint8_t wave, oneshot, running, keysync, targets, busy;
-    uint32_t phase, rate;
-    int32_t a_pitch, a_cutoff, a_shape, o_pitch, o_shape;
-} Lfo;
-
-#define COUNT 1
-#define lfos ((volatile Lfo *)0x2000DC00)
-#define IRQ_ON (*(volatile uint32_t *)0x42200180)       /* Korg's switch for the control interrupt */
-#define VCO(k) (0x20008850u + 0x60 * (k))
-#define FOLD 16u        /* set in the address of the shape curves that fold back up below 0 */
 #define B(a) (*(volatile uint8_t *)(a))
 #define W(a) (*(volatile uint32_t *)(a))
+#define I(a) (*(volatile int32_t *)(a))
+
+/* For the interrupt, in gaps of Korg's records. The same as in lfo.inc. */
+#define CTL 0x20008910u
+#define AMOUNT I(CTL - 4)
+#define PHASE W(CTL + 4)
+#define RATE W(CTL + 8)
+#define OUT I(CTL + 12)
+#define KIND B(CTL + 0x60 + 6)
+#define MODE B(CTL + 0x60 + 7)
+enum { K_NONE, K_FOLLOW, K_CUTOFF, K_PITCH, K_MPITCH, K_SHAPE, K_MSHAPE };
+enum { WAVE = 3, ONESHOT = 4, STOPPED = 8 };
+#define VCO(k) (0x20008850u + 0x60 * (k))
+#define ON_PITCH(k) B(VCO(k) + 0x12)
+#define ON_SHAPE(k) B(VCO(k) + 0x13)
+
+/* For the main loop only */
+typedef struct {
+    uint8_t keysync, start;                             /* start: MODE at a restart, wave and one-shot */
+    uint8_t targets, kind;                              /* kind: K_CUTOFF, K_PITCH or K_SHAPE, 0 without an amount */
+    int32_t amount;
+} Lfo;
+#define L (*(volatile Lfo *)0x2000DC00)
+_Static_assert(offsetof(Lfo, keysync) == 0 && offsetof(Lfo, start) == 1, "must match lfo.inc");
+
+#define IRQ_ON (*(volatile uint32_t *)0x42200180)       /* Korg's switch for the control interrupt */
+#define FOLD 16u        /* set in the address of the shape curves that fold back up below 0 */
 #define FN(a, t) ((t)((a) | 1))
 #define new_pitch FN(0x08002514, void (*)(int, int))
 #define new_shape FN(0x08000E9A, void (*)(int, int))
@@ -32,10 +50,6 @@ typedef struct {
 #define korg_targets FN(0x0800243C, void (*)(const uint8_t *))
 #define stored_shape(k) (*(volatile uint16_t *)(0x20009E40u + 0x1C * (k)))
 #define stored_row(k) W(0x20009E54u + 0x1C * (k))
-
-_Static_assert(offsetof(Lfo, wave) == 6 && offsetof(Lfo, keysync) == 9 && offsetof(Lfo, busy) == 11 && offsetof(Lfo, phase) == 12
-               && offsetof(Lfo, rate) == 16 && offsetof(Lfo, a_shape) == 28
-               && offsetof(Lfo, o_shape) == 36, "must match lfo.inc");
 
 static uint32_t bits(const uint8_t *p, int n)
 {
@@ -52,18 +66,11 @@ __attribute__((used)) void lfo_row(uint32_t k, uint32_t row)
 {
     if (k >= 2)
         return;
-    if (lfos->on_shape[k]) {
+    if (ON_SHAPE(k)) {
         uint32_t lfo1 = B(VCO(k) + 0x11) && W(0x20008980);
-        row = lfos->wave && (!lfo1 || row & FOLD) ? row | FOLD : row & ~FOLD;
+        row = L.start & WAVE && (!lfo1 || row & FOLD) ? row | FOLD : row & ~FOLD;
     }
     W(VCO(k) + 0x48) = row;
-}
-
-/* The interrupt skips an LFO that has no amount. A one-shot is still followed, so that it's over
- * when it should be. */
-static void set_busy(volatile Lfo *l)
-{
-    l->busy = l->a_pitch || l->a_cutoff || l->a_shape || l->oneshot;
 }
 
 static void rows(void)
@@ -72,25 +79,32 @@ static void rows(void)
         lfo_row(k, stored_row(k));
 }
 
-/* Amounts or targets changed */
-static void apply(volatile Lfo *l, int32_t pitch, int32_t cutoff, int32_t shape, uint32_t targets)
+/* What the interrupt has to do. One that has no amount is skipped, but a one-shot is still followed,
+ * so that it's over when it should be. */
+static void set_kind(void)
+{
+    uint32_t k = L.kind;
+    if (!k)
+        k = L.start & ONESHOT ? K_FOLLOW : K_NONE;
+    else if ((k == K_PITCH && L.targets & 4) || (k == K_SHAPE && L.targets & 0x20))
+        k++;                                            /* the multi engine's as well */
+    KIND = k;
+}
+
+/* Amount or targets changed */
+static void apply(uint32_t kind, int32_t amount, uint32_t targets)
 {
     IRQ_ON = 0;
-    l->a_pitch = pitch;
-    l->a_cutoff = cutoff;
-    l->a_shape = shape;
-    l->targets = targets;
+    if (kind != L.kind)                                 /* so that nothing old is used */
+        OUT = 0;
+    L.kind = kind;
+    L.amount = AMOUNT = amount;
+    L.targets = targets;
     for (int i = 0; i < 2; i++) {
-        l->on_pitch[i] = pitch && targets >> i & 1;
-        l->on_shape[i] = shape && targets >> (3 + i) & 1;
+        ON_PITCH(i) = kind == K_PITCH && targets >> i & 1;
+        ON_SHAPE(i) = kind == K_SHAPE && targets >> (3 + i) & 1;
     }
-    if (!pitch)         /* so that nothing old is used when it comes back on */
-        l->o_pitch = 0;
-    if (!shape)
-        l->o_shape = 0;
-    l->on_mpitch = targets >> 2 & 1;
-    l->on_mshape = targets >> 5 & 1;
-    set_busy(l);
+    set_kind();
     rows();
     IRQ_ON = 1;
     /* where no LFO is left, Korg's code sets the plain value again */
@@ -101,57 +115,48 @@ static void apply(volatile Lfo *l, int32_t pitch, int32_t cutoff, int32_t shape,
     new_pitch(0, 2);
 }
 
-static volatile Lfo *pick(const uint8_t *p)
-{
-    return p[2] < COUNT ? lfos + p[2] : 0;
-}
-
 __attribute__((used)) void lfo_rate(const uint8_t *p)
 {
-    volatile Lfo *l = pick(p);
-    if (l)
-        l->rate = bits(p + 3, 4) * 2;
+    if (!p[2])
+        RATE = bits(p + 3, 4) * 2;
 }
 
 __attribute__((used)) void lfo_amounts(const uint8_t *p)
 {
-    volatile Lfo *l = pick(p);
+    int32_t pitch = (int32_t)(bits(p + 3, 3) << 11) >> 10;
+    int32_t cutoff = ((int32_t)bits(p + 6, 2) - 0x1000) * 2;
     int32_t shape = bits(p + 8, 2);
+    if (p[2])
+        return;
     if (!shape)
         shape = 1;      /* the lowest value would overflow in the multi engine, as LFO1's does */
-    if (l)
-        apply(l, (int32_t)(bits(p + 3, 3) << 11) >> 10, ((int32_t)bits(p + 6, 2) - 0x1000) * 2,
-              (shape - 0x1000) * 4, l->targets);
+    shape = (shape - 0x1000) * 4;
+    apply(pitch ? K_PITCH : shape ? K_SHAPE : cutoff ? K_CUTOFF : 0, pitch ? pitch : shape ? shape : cutoff, L.targets);
 }
 
 __attribute__((used)) void lfo_wave(const uint8_t *p)
 {
-    volatile Lfo *l = pick(p);
-    if (!l || (p[3] & 3) == 3)
+    if (p[2] || (p[3] & WAVE) == 3)
         return;
-    l->keysync = p[3] >> 3 & 1;
     IRQ_ON = 0;
-    l->wave = p[3] & 3;
-    l->oneshot = p[3] >> 2 & 1;
-    l->running = 1;
-    set_busy(l);
+    L.keysync = p[3] >> 3 & 1;
+    L.start = MODE = p[3] & (WAVE | ONESHOT);
+    set_kind();
     rows();
     IRQ_ON = 1;
 }
 
 __attribute__((used)) void lfo_targets(const uint8_t *p)
 {
-    volatile Lfo *l = pick(p);
-    if (l)
-        apply(l, l->a_pitch, l->a_cutoff, l->a_shape, p[3] & 0x3F);
+    if (!p[2])
+        apply(L.kind, L.amount, p[3] & 0x3F);
 }
 
 __attribute__((used)) void lfo_restart(const uint8_t *p)
 {
-    volatile Lfo *l = pick(p);
-    if (l) {
-        l->phase = 0;
-        l->running = 1;
+    if (!p[2]) {
+        PHASE = 0;                                      /* first, or an old phase could end a one-shot at once */
+        MODE = L.start;
     }
 }
 

@@ -10,6 +10,11 @@ VCO, CTL, LFO1, LFOS, SETTINGS = 0x20008850, 0x20008910, 0x20008970, 0x2000DC00,
 REGS = [(0x40000000, 0x1000), (0x40010000, 0x5000)]
 
 
+# LFO2's settings for the main loop are at LFOS, what the control interrupt needs in gaps of Korg's records
+AMOUNT, PHASE, RATE, OUT, KIND = CTL - 4, CTL + 4, CTL + 8, CTL + 12, LFO1 + 6
+GAPS = [(AMOUNT, 4), (PHASE, 12), (KIND, 2), (VCO + 0x12, 2), (VCO + 0x72, 2)]
+
+
 def b7(v, n):
     return bytes(v >> 7 * i & 0x7F for i in range(n))
 

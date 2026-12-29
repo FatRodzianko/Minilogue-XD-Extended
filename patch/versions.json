@@ -1,0 +1,8 @@
+[
+ {
+  "version": "2.19",
+  "title": "Envelopes and LFO2",
+  "about": "Adds the envelope types and the second LFO. Everything else stays as close to stock as possible.",
+  "data": "extended-2.19.json"
+ }
+]

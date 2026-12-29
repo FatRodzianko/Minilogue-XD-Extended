@@ -1,10 +1,11 @@
 """Patches your copy of Korg's minilogue xd firmware 2.10. Needs only Python.
 
-  python tools/patch.py KORG_FILE [OUTPUT]
+  python tools/patch.py KORG_FILE [OUTPUT] [--version 2.19]
+  python tools/patch.py --list                    shows the versions you can make
 
 KORG_FILE is minilogue_xd_SYSTEM_ver0210.vsb from Korg's System Updater 2.10. OUTPUT is a file or
 a folder. Without it, the patched file goes into the current folder. Korg's file isn't changed,
-and no existing file is overwritten.
+and no existing file is overwritten. You only need --version if there's more than one to choose from.
 """
 import os
 import sys
@@ -13,16 +14,38 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import patching  # noqa: E402
 
-DATA = os.path.join(ROOT, 'patch', 'extended-2.16.json')
+LIST = os.path.join(ROOT, 'patch', 'versions.json')
 MOST = 16 << 20                                     # enough to recognize any file
 
 
+def offer(versions):
+    for d in versions:
+        print('  %s  %s. %s' % (d['version'], d['title'], d['about']))
+
+
 def main(args):
-    if not 1 <= len(args) <= 2 or args[0].startswith('-'):
+    args, wanted = list(args), None
+    if '--version' in args[:-1]:
+        at = args.index('--version')
+        wanted = args[at + 1]
+        del args[at:at + 2]
+    if args != ['--list'] and (not 1 <= len(args) <= 2 or any(a.startswith('-') for a in args)):
         print(__doc__)
         return 2
     try:
-        data = patching.load(DATA)
+        versions = patching.load_all(LIST)
+        if args == ['--list']:
+            offer(versions)
+            return 0
+        data = next((d for d in versions if d['version'] == wanted), None)
+        if wanted is None and len(versions) == 1:
+            data = versions[0]
+        if data is None:
+            print("ERROR: there's no version %s. You can make:" % wanted if wanted else
+                  'ERROR: choose a version. You can make:')
+            offer(versions)
+            print('Add it to the command, for example: --version %s' % versions[0]['version'])
+            return 2
         try:
             with open(args[0], 'rb') as f:
                 vsb = f.read(MOST)
@@ -32,7 +55,7 @@ def main(args):
         except OSError as e:
             print("ERROR: can't read %s (%s)" % (args[0], e.strerror))
             return 1
-        patching.identify(vsb, data)
+        patching.identify(vsb, versions)
         print("This is Korg's unmodified minilogue xd 2.10 file.")
         out = args[1] if len(args) == 2 else '.'
         if os.path.isdir(out):
@@ -41,7 +64,7 @@ def main(args):
         if os.path.exists(out):
             print('ERROR: %s already exists. Choose another name.' % out)
             return 1
-        print('Patching...')
+        print('Making version %s...' % data['version'])
         new = patching.patch(vsb, data)
     except patching.WrongFile as e:
         print('ERROR:', e)

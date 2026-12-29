@@ -1,8 +1,8 @@
 """Builds the mod from Korg's 2.10 update file. Nothing is flashed, and Korg's file isn't changed.
 
-  python tools/build_mod.py KORG_FILE            writes build/minilogue_xd_SYSTEM_ver0216.vsb
-  python tools/build_mod.py KORG_FILE --meter    the 2.15 test build, with the load meter
-  python tools/build_mod.py KORG_FILE --data     also writes patch/extended-2.16.json, for patch.py
+  python tools/build_mod.py KORG_FILE            writes build/minilogue_xd_SYSTEM_ver0219.vsb
+  python tools/build_mod.py KORG_FILE --meter    the 2.18 test build: the same with the load meters
+  python tools/build_mod.py KORG_FILE --data     also writes patch/extended-2.19.json, for patch.py
 
 KORG_FILE is Korg's minilogue_xd_SYSTEM_ver0210.vsb. It can also be given in XD_VSB.
 
@@ -29,21 +29,23 @@ import xdfw  # noqa: E402
 from patching import BASE, CODE_END, V_CODE  # noqa: E402
 
 CODE = 0x0807CAC0
-VERSION, METER_VERSION = (2, 16), (2, 15)          # with the load meter it's the 2.15 test build
-# The two builds that were flashed and tested on a Module
-TESTED = {False: 'ddd54ade82190b5ac579c18c24ba1592cd2554c0d52da8d31fac40deebae3e3c',
-          True: '0ead23a67a0429147d45a23d8ba5616f7a305f0f369998539e1c84519bf5967a'}      # with the load meter
-V_VERSION = (1, 3)                                  # stock is 1.02
+TX_TASK = 0x20015A00                                # to 0x20015CFF. The mod's variables are at 0x20015800 to 0x200159FF
+VERSION, METER_VERSION = (2, 19), (2, 18)          # with the load meters it's the 2.18 test build
+V_VERSION, V_METER_VERSION = (1, 6), (1, 5)         # stock is 1.02
+# SHA-256 of the two builds after they were flashed and tested on a Module. None: not tested yet.
+TESTED = {False: '27fbabc63180638387ed888ab1c1a6076461129db396f12a5deae16aa53338a0',   # 2.19, 2026-12-29
+          True: '27a31a4eecc1e27eba941530d94be0bfdf32482eedb85e4b1dc3d7f1489e405b'}   # 2.18, with the load meters, 2026-12-29
 V_LENGTHS, V_COMMANDS = 0x0800D646, 0x0800D748      # packet lengths and handlers by command number
 V_NEW = ((0x06, 7, 'lfo_rate'), (0x07, 10, 'lfo_amounts'), (0x08, 4, 'lfo_wave'),
          (0x09, 4, 'lfo_targets'), (0x0A, 3, 'lfo_restart'))
-V_LABELS = dict(stock_pitch_on=0x08000884, stock_pitch_off=0x080008C6,
+V_LABELS = dict(stock_pitch_on=0x08000884, stock_pitch_add=0x0800088C, stock_pitch_off=0x080008C6,
                 stock_shape_on=0x080008CA, stock_shape_add=0x080008D6, stock_shape_off=0x0800091A,
-                stock_lfo=0x08000B16, stock_lfo_done=0x08000B54, stock_idle=0x08000C08,
+                stock_lfo_done=0x08000B58, stock_idle=0x08000C08, stock_flash=0x080057D6,
                 stock_set_pitch_on=0x08000E42, stock_set_pitch_off=0x08000E4A,
                 stock_set_shape_on=0x08000EB2, stock_set_shape_off=0x08000EBA)
 LABELS = dict(korg_tick=0x0802AA74, korg_wait=0x080091B2, korg_clock=0x0802AB7C, korg_tempo=0x0802AD00,
               korg_start=0x0802AD30, korg_note=0x08026E9C)
+METER_LABELS, V_METER_LABELS = dict(korg_asked=0x0804E87A), dict(stock_audio=0x08001364)
 # PROGRAM EDIT pages with three stock entries, and what they get: names and numbers
 PAGES = ((0x0806F7EC, (('EG Type', 0xE0), ('EG Sustain', 0xE1), ('EG Release', 0xE2))),
          (0x0806F778, (('LFO2 Wave', 0xE3), ('LFO2 Mode', 0xE4), ('LFO2 Target', 0xE5), ('LFO2 Rate', 0xE6),
@@ -111,7 +113,9 @@ def branch(at, to, link=False):
 METER_PATCHES = (
     (0x0801291A, '114a114c', 'h_block_in', 1),
     (0x0801297A, '114a114c', 'h_block_out', 1),
-    (0x080125AA, '88f81c30', 'h_block_done', 1))
+    (0x080125AA, '88f81c30', 'h_block_done', 1),
+    (0x0802A318, '24f0affa', 'h_ask', 1),
+    (0x08029FA0, '4b78703b', 'h_answer', 0))
 
 
 def patches(code, syms):
@@ -136,6 +140,10 @@ def patches(code, syms):
         (0x08018DF2, '11f085ff', 'h_tempo', 1),
         (0x0801B1B2, '0ff0bdfd', 'h_start', 1),
         (0x08023DD0, '03f064f8', 'h_note', 1)) + (METER_PATCHES if 'h_block_in' in syms else ()))]
+    # The task that sends to the voices had 400 bytes of stack and came within 32 of the end with
+    # h_wait's work on it (stock: 104). It gets 712, in RAM that nothing uses.
+    p += [(0x080280F0, bytes.fromhex('4ff4e471'), bytes.fromhex('4ff44071')),              # size: 0x300, was 0x1C8
+          (0x08028128, struct.pack('<I', 0x2000BA08), struct.pack('<I', TX_TASK))]
     names = b''
     for page, entries in PAGES:
         ptrs = []
@@ -150,35 +158,44 @@ def patches(code, syms):
     return p
 
 
-def compile_voice(src=os.path.join(ROOT, 'mod')):
-    return compile_mod(os.path.join(src, 'voice'), ('hooks.s', 'lfo.c'), V_CODE, V_LABELS)
+def compile_voice(src=os.path.join(ROOT, 'mod'), meter=False):
+    return compile_mod(os.path.join(src, 'voice'), ('hooks.s', 'lfo.c'), V_CODE,
+                       {**V_LABELS, **(V_METER_LABELS if meter else {})}, meter=meter)
 
 
 def voice_patches(code, syms):
     """(address, stock bytes, new bytes)"""
     p = [(at, bytes.fromhex(old), branch(at, syms[name], link)) for at, old, name, link in (
         (0x08000880, '387c00b3', 'h_vco', 0),
-        (0x08000B12, 'ec6aa868', 'h_lfo', 0),
+        (0x08000B54, '07f19005', 'h_lfo', 0),
+        (0x080057D0, '204a0221', 'h_flash', 0),
         (0x08000C04, '07f16005', 'h_idle', 0),
         (0x08000E3E, '187c18b1', 'h_set_pitch', 0),
         (0x08000EAE, '587c18b1', 'h_set_shape', 0),
         (0x08000F06, '022806d2', 'lfo_row', 0),
         (0x08002746, 'b4f88c30', 'h_note', 1),
         (0x0800344C, 'b4f88c30', 'h_note', 1))]
-    for n, size, name in V_NEW:
+    meter = 'h_audio' in syms
+    for n, size, name in V_NEW + (((0x0B, 2, 'load_ask'),) if meter else ()):
         p.append((V_LENGTHS + 2 * n, bytes(2), struct.pack('<H', size)))
         p.append((V_COMMANDS + 4 * n, bytes(4), struct.pack('<I', syms[name] | 1)))
     for n, old, name in ((0x39, 0x0800236D, 'lfo1_amounts'), (0x4D, 0x0800243D, 'lfo1_targets')):
         p.append((V_COMMANDS + 4 * n, struct.pack('<I', old), struct.pack('<I', syms[name] | 1)))
-    p.append((0x080001FC, b'\1\2', bytes(V_VERSION)))
+    if meter:                                        # the audio interrupt's entry in the vector table
+        p.append((0x0800007C, struct.pack('<I', 0x08001365), struct.pack('<I', syms['h_audio'] | 1)))
+    p.append((0x080001FC, b'\1\2', bytes(V_METER_VERSION if meter else V_VERSION)))
     p.append((V_CODE, b'\xFF' * len(code), code))
     return p
 
 
 def build(vsb, src=os.path.join(ROOT, 'mod'), meter=False):
-    plist = patches(*compile_mod(src, meter=meter))
-    vlist = voice_patches(*compile_voice(src))
-    return patching.make(vsb, plist, vlist, METER_VERSION if meter else VERSION), plist, vlist
+    plist = patches(*compile_mod(src, labels={**LABELS, **(METER_LABELS if meter else {})}, meter=meter))
+    vlist = voice_patches(*compile_voice(src, meter))
+    new = patching.make(vsb, plist, vlist, METER_VERSION if meter else VERSION)
+    boot = [xdfw.split(d)[1][:xdfw.BOOT_END] for d in (vsb, new)]
+    if boot[0] != boot[1]:                           # the way back after a failed update is in there
+        sys.exit('ERROR: the first 32 KB differ from stock')
+    return new, plist, vlist
 
 
 def source_hash():
@@ -206,7 +223,7 @@ if __name__ == '__main__':
     meter = '--meter' in args
     data = '--data' in args
     args = [a for a in args if a not in ('--meter', '--data')]
-    if len(args) > 1 or meter and data or any(a.startswith('-') for a in args):
+    if len(args) > 1 or meter + data > 1 or any(a.startswith('-') for a in args):
         sys.exit(__doc__)
     if args:
         os.environ['XD_VSB'] = args[0]
@@ -229,7 +246,8 @@ if __name__ == '__main__':
     if hashlib.sha256(vsb).hexdigest() == TESTED[meter]:
         print('It is byte for byte the file that was tested on a Module.')
     else:
-        print('WARNING: this is not the file that was tested on a Module. The source or the compiler differs.')
+        print('WARNING: this is not a file that was tested on a Module.' if TESTED[meter] is None else
+              'WARNING: this is not the file that was tested on a Module. The source or the compiler differs.')
         if data:
             sys.exit('ERROR: patch data is only made from the tested file')
     if data:

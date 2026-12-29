@@ -11,10 +11,10 @@ import common  # noqa: E402,F401  (sets the paths)
 import test_main  # noqa: E402
 import xdfw  # noqa: E402
 from test_mod import MAIN, STOCK, VLIST, VSB, Unit  # noqa: E402
-from voicechip import (CTL, LFO1, LFOS, SETTINGS, VCO, Chip, amounts, b7, rate)  # noqa: E402
+from voicechip import AMOUNT, CTL, GAPS, LFO1, LFOS, OUT, PHASE, SETTINGS, VCO, Chip, amounts, b7, rate  # noqa: E402
 
 OLD, NEW = xdfw.check(STOCK)['voice'], xdfw.check(VSB)['voice']
-RATE, AMOUNTS, WAVE, TARGETS, RESTART = 6, 7, 8, 9, 10
+RATE, AMOUNTS, WAVE, TARGETS, RESTART = 6, 7, 8, 9, 10           # commands
 LFO_CMDS = (0x38, 0x39, 0x3A, 0x4D)
 ONESHOT, KEYSYNC = 4, 8
 SQUARE, TRI, SAW = 0, 1, 2
@@ -43,6 +43,13 @@ def some_lfo(rng):
     a = amounts(rng.choice((0, rng.randint(-30000, 30000))), rng.choice((0, rng.randint(-4088, 4088))),
                 rng.choice((0, rng.randint(-4088, 4088))))
     return rng.choice((FAST, SLOW, rng.randint(2000, 3 * FAST))), a, rng.randint(0, 2), rng.randint(0, 63)
+
+
+def one_target(rng, s):
+    """The same with one amount only: LFO2 moves the pitch, the cutoff or the shape."""
+    k = rng.randrange(3)
+    a = b''.join(s[1][i:j] if n == k else amounts()[i:j] for n, (i, j) in enumerate(((0, 3), (3, 5), (5, 7))))
+    return s[0], a, s[2], s[3]
 
 
 def base(c, prog):
@@ -74,7 +81,7 @@ class Files(unittest.TestCase):
 
     def test_versions(self):
         s = xdfw.check(VSB)
-        self.assertEqual((s['version'], s['voice version'], s['panel version']), ('2.16', '1.03', '1.02'))
+        self.assertEqual((s['version'], s['voice version'], s['panel version']), ('2.19', '1.06', '1.02'))
 
 
 class Identity(unittest.TestCase):
@@ -126,7 +133,7 @@ class Identity(unittest.TestCase):
                     c.packet(d)
                 c.note()
             for _ in range(4):
-                lfo2(b, *some_lfo(rng))
+                lfo2(b, *one_target(rng, some_lfo(rng)))
                 a.tick(300), b.tick(300)
                 b.cmd(AMOUNTS, [0, *amounts()])
                 a.tick(4), b.tick(4)                     # two updates of each VCO
@@ -138,7 +145,7 @@ class Identity(unittest.TestCase):
         ram, regs = c.everything()
         ram = bytearray(ram)
         for at, n in ((0x20008B94, 0x1060), (CTL + 0x28, 4), (VCO, 4), (VCO + 0x14, 4), (VCO + 0x60, 4),
-                      (VCO + 0x74, 4)):
+                      (VCO + 0x74, 4), *GAPS):
             ram[at - 0x20000000:at - 0x20000000 + n] = bytes(n)
         return bytes(ram)
 
@@ -167,7 +174,7 @@ class Twin(unittest.TestCase):
         progs = programs(range(0, 200, 9))
         moved = set()
         for i, prog in enumerate(progs):
-            s = some_lfo(random.Random(1000 + i))
+            s = one_target(random.Random(i), some_lfo(random.Random(1000 + i)))
             rng, a, b = self.pair(prog, s, i)
             still = None
             for step in range(40):
@@ -176,7 +183,7 @@ class Twin(unittest.TestCase):
                     p = rng.randint(3000, 38000)
                     a.note(p), b.note(p)                 # new pitch while sounding
                 elif k == 1:
-                    s = some_lfo(rng)
+                    s = one_target(rng, some_lfo(rng))
                     lfo1(a, *s), lfo2(b, *s)
                 elif k == 2:
                     d = rng.choice([d for d in prog if d[1] not in LFO_CMDS])
@@ -247,6 +254,7 @@ class Both(unittest.TestCase):
             if i % 3 == 1:
                 one = (one[0], amounts(-30000, -4088, -4088), one[2], 63)
                 two = (two[0], amounts(-30000, -4088, -4088), two[2], 63)
+            two = one_target(random.Random(i // 3 + i), two)
             s1, s2, m = Chip(OLD), Chip(OLD), Chip(NEW)
             for c in (s1, s2, m):
                 base(c, prog)
@@ -322,7 +330,7 @@ class Timing(unittest.TestCase):
     """Restart, one-shot and silence"""
 
     def phase(self, c):
-        return struct.unpack('<I', c.read(LFOS + 12, 4))[0]
+        return struct.unpack('<I', c.read(PHASE, 4))[0]
 
     def test_key_sync(self):
         for sync in (0, KEYSYNC):
@@ -354,7 +362,7 @@ class Timing(unittest.TestCase):
             v = []
             for _ in range(60):
                 c.tick()
-                v.append(c.word(LFOS + 32))
+                v.append(c.word(OUT))
             return v
         v = run()
         self.assertGreater(max(v), 3000)
@@ -375,13 +383,13 @@ class Timing(unittest.TestCase):
         for c in (a, b):
             c.tick(1001)
         self.assertTrue(self.phase(b))
-        self.assertEqual(a.read(LFO1 + 0x18, 4), b.read(LFOS + 12, 4))
+        self.assertEqual(a.read(LFO1 + 0x18, 4), b.read(PHASE, 4))
 
     def test_rate(self):
         """Full turn at LFO1's fastest setting: the same number of ticks for both"""
         turns = []
         for image, setup, at in ((OLD, lambda c: lfo1(c, FAST, amounts(5), SAW, 3), LFO1 + 0x18),
-                                 (NEW, lambda c: lfo2(c, FAST, amounts(5), SAW, 3), LFOS + 12)):
+                                 (NEW, lambda c: lfo2(c, FAST, amounts(5), SAW, 3), PHASE)):
             c = Chip(image)
             setup(c), c.note()
             last, n = 0, []
@@ -398,7 +406,7 @@ class Timing(unittest.TestCase):
 class Commands(unittest.TestCase):
     def test_bad_ones_do_nothing(self):
         c = Chip(NEW)
-        lfo2(c, 1234, amounts(100, 200, 300), TRI, 63)
+        lfo2(c, 1234, amounts(100), TRI, 63)
         a = c.everything(), c.read(LFOS, 40)
         c.cmd(RATE, [1, *rate(99)]), c.cmd(AMOUNTS, [1, *amounts(1, 2, 3)]), c.cmd(WAVE, [1, 0])
         c.cmd(TARGETS, [1, 0]), c.cmd(RESTART, [1]), c.cmd(WAVE, [0, 3]), c.cmd(WAVE, [0, 11])
@@ -418,14 +426,16 @@ class Commands(unittest.TestCase):
             c.call(0x08001B50, x)
         for _ in range(8):
             c.call(0x08001E74)
-        s = struct.unpack('<12BII3i', c.read(LFOS, 32))
-        self.assertEqual(s, (1, 0, 1, 0, 0, 0, SAW, 0, 1, 1, 9, 1, 0, 1554, -10, -12, 28))
+        self.assertEqual(struct.unpack('<4Bi', c.read(LFOS, 8)), (1, SAW, 9, 3, -10))
+        self.assertEqual((c.word(AMOUNT), c.word(PHASE), c.word(PHASE + 4)), (-10, 0, 1554))
+        self.assertEqual(c.read(LFO1 + 6, 2), bytes([3, SAW]))
+        self.assertEqual([c.read(VCO + a, 2) for a in (0x12, 0x72)], [b'\1\0', b'\0\0'])
         self.assertEqual(c.word(LFO1 + 0x14), 1110)
 
     def test_stock_voice_ignores_them(self):
         """New main chip, voices not updated yet: no effect, and the next packet is still understood."""
         a, b = Chip(OLD), Chip(OLD)
-        lfo2(b, FAST, amounts(3000, 3000, 3000), TRI, 63), b.cmd(RESTART, [0])
+        lfo2(b, FAST, amounts(3000), TRI, 63), b.cmd(RESTART, [0])
         for _ in range(6):
             b.call(0x08001E74)
         for c in (a, b):
@@ -442,23 +452,24 @@ class Commands(unittest.TestCase):
         c, bad, seen = Chip(NEW), [], set()
 
         def wrote(uc, t, at, size, v, _):
-            seen.add(at - LFOS)
+            seen.add(at)
             if struct.unpack('<I', uc.mem_read(0x42200180, 4))[0]:
                 bad.append(hex(at))
-        for lo, hi in ((0, 8), (10, 11), (20, 39)):      # flags, wave, one-shot, amounts, outputs
-            c.u.hook_add(unicorn.UC_HOOK_MEM_WRITE, wrote, begin=LFOS + lo, end=LFOS + hi)
+        for at, n in GAPS:                               # the rate stands alone and isn't changed here
+            c.u.hook_add(unicorn.UC_HOOK_MEM_WRITE, wrote, begin=at, end=at + n - 1)
         for row in (VCO + 0x48, VCO + 0xA8):
             c.u.hook_add(unicorn.UC_HOOK_MEM_WRITE, wrote, begin=row, end=row + 3)
         c.write(0x42200180, b'\1\0\0\0')
         for w in range(3):
-            c.cmd(AMOUNTS, [0, *amounts(w, 0, w)]), c.cmd(WAVE, [0, w | 4]), c.cmd(TARGETS, [0, 63])
+            c.cmd(AMOUNTS, [0, *amounts(w % 2, 0, w // 2)]), c.cmd(WAVE, [0, w | 4]), c.cmd(TARGETS, [0, 63])
             self.assertEqual(c.word(0x42200180), 1)
         self.assertEqual(bad, [])
-        self.assertTrue({0, 2, 6, 7, 11, 20, 24, 28} <= seen)
+        self.assertTrue({AMOUNT, OUT, LFO1 + 6, LFO1 + 7, *(VCO + i for i in (0x12, 0x13, 0x72, 0x73))} <= seen)
 
     def test_power_on_state(self):
         c = Chip(NEW)
         self.assertEqual(c.read(LFOS, 40), bytes(40))
+        self.assertEqual(b''.join(c.read(*g) for g in GAPS), bytes(sum(n for _, n in GAPS)))
         # Korg's start-up clears the RAM it lies in: 0x4000 words from 0x20000000, up to the stack top
         self.assertEqual(hashlib.sha256(NEW[0x200:0x216]).hexdigest()[:16],
                          '0163f31fe64e702b')
@@ -526,7 +537,7 @@ class Load(unittest.TestCase):
                 else:
                     lfo1(c, s[0][0], amounts(), s[0][2], 63)
                 if two:
-                    lfo2(c, *s[1])
+                    lfo2(c, *one_target(rng, s[1]))
                 c.note(rng.randint(5000, 38000)), c.tick(rng.randint(0, 9))
                 for _ in range(8):
                     t = c.count(0x080007E4)

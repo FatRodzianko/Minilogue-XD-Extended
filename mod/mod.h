@@ -55,7 +55,7 @@ int follow(volatile u16 *last, u32 cur, u32 v, u32 exact);
 u32 mark(u32 v, u32 saved);
 
 /* meter.c, for the test build only */
-void meter_show(void);
+void meter_knob(u32 v);
 
 /* lfo2.c */
 extern const Lfo LFO_OFF;

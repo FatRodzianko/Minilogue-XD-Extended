@@ -11,7 +11,9 @@ Both have SHIFT shortcuts and menu entries, and are saved with your programs. Pr
 
 ## Status
 
-The current version shows as system 2.16 with voice 1.03. It passed its test on one desktop module on 2026-12-28.
+The current version shows as **system 2.19 with voice 1.06**. It passed its test on one desktop module on 2026-12-29.
+
+**If you have 2.16, update.** With LFO2 on, notes of heavy sounds could keep playing after you let go. 2.19 fixes that.
 
 | Setup | Status |
 |---|---|
@@ -23,6 +25,8 @@ The current version shows as system 2.16 with voice 1.03. It passed its test on 
 
 Good to know:
 
+- **One thing works differently from stock even if you don't use the new features:** the voice chips' code runs faster, because the mod turns on the chips' flash caches. LFO2 needs that time. On heavy sounds, a few very short smoothing times get shorter, for example from about 1.4 to 0.5 ms.
+- Korg's own firmware can make a short noise at the first notes of some multi engine VPM sounds after power-on. This version leaves that as it is.
 - LFO2's Voice Sync works in the emulator, but hasn't been checked by ear.
 - Only a few user oscillators and effects were tried.
 - The heaviest program measured already used 98 % of the time available for effects, with or without LFO2. Heavier effects could cause clicks.
@@ -34,7 +38,7 @@ This repository contains no Korg firmware files. You patch your own copy of Korg
 
 1. Download **System Updater 2.10** from Korg's page for the [keyboard](https://www.korg.com/us/support/download/product/0/811/) or the [module](https://www.korg.com/us/support/download/product/0/819/), and extract it. The file you need from it is `minilogue_xd_SYSTEM_ver0210.vsb`.
 2. Open the **[web patcher](https://fatrodzianko.github.io/Minilogue-XD-Extended/)**, choose that file, and download the patched one. Everything happens in your browser, and nothing is uploaded.
-3. Follow [Installing](docs/INSTALL.md) with the new `minilogue_xd_SYSTEM_ver0216.vsb`. It also covers backups, going back to stock, and what to do if something goes wrong.
+3. Follow [Installing](docs/INSTALL.md) with the new `minilogue_xd_SYSTEM_ver0219.vsb`. It also covers backups, going back to stock, and what to do if something goes wrong.
 
 The patcher accepts only Korg's unmodified 2.10 file, and only gives you a file if it's byte for byte the one that was tested. It doesn't change your file.
 
@@ -43,6 +47,8 @@ The patcher accepts only Korg's unmodified 2.10 file, and only gives you a file 
 ```
 python tools/patch.py path/to/minilogue_xd_SYSTEM_ver0210.vsb
 ```
+
+If there's more than one version to choose from, the web page asks which one you want, and the Python patcher needs `--version`, for example `--version 2.19`. `--list` shows them all.
 
 You can also [build it from source](docs/BUILDING.md).
 
@@ -66,7 +72,7 @@ More in [Controls](docs/CONTROLS.md).
 | Path | Contents |
 |---|---|
 | `mod/` | The mod's source, in C and assembly. `mod/voice/` is the part for the voice chips. |
-| `patch/` | The compiled mod and its list of changes, as data for the patcher |
+| `patch/` | The compiled mod and its list of changes, as data for the patchers. `versions.json` lists the versions they offer. |
 | `web/` | The web page that patches in the browser |
 | `tools/` | The patcher, the build script, the update file tools and the leak check |
 | `tests/` | Tests that run Korg's own code, with and without the mod, in an emulator. They need your copy of Korg's file. |

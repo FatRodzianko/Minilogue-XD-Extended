@@ -20,10 +20,28 @@ import sqez  # noqa: E402
 import xdfw  # noqa: E402
 
 STOCK = stock()
-NAME = 'minilogue_xd_SYSTEM_ver0216.vsb'
+NAME = 'minilogue_xd_SYSTEM_ver0219.vsb'
+PUBLISHED = '27fbabc631806383'
 FAULT = 'This is a fault in the patcher'
-with open(patch.DATA, encoding='utf-8') as _f:
+with open(patch.LIST, encoding='utf-8') as _f:
+    ENTRIES = json.load(_f)
+DATA_FILE = os.path.join(os.path.dirname(patch.LIST), ENTRIES[0]['data'])
+with open(DATA_FILE, encoding='utf-8') as _f:
     DATA = json.load(_f)
+
+
+def two_versions(folder):
+    """A list with the real version and a made-up second one, which differs only in its number"""
+    second = copy.deepcopy(DATA)
+    out = patching.make(STOCK, patching.from_json(DATA['main']), patching.from_json(DATA['voice']), (2, 90))
+    second.update(version='2.90', output={'file': 'minilogue_xd_SYSTEM_ver0290.vsb', 'sha256': hashlib.sha256(out).hexdigest()})
+    path = os.path.join(folder, 'versions.json')
+    for name, d in (('first.json', DATA), ('second.json', second),
+                    ('versions.json', [{**ENTRIES[0], 'data': 'first.json'},
+                                       {'version': '2.90', 'title': 'Second', 'about': 'Made up.', 'data': 'second.json'}])):
+        with open(os.path.join(folder, name), 'w', encoding='utf-8') as f:
+            json.dump(d, f)
+    return path, out
 
 
 def changed(at, b=None):
@@ -63,7 +81,7 @@ class RightFile(Case):
         self.assertEqual(code, 0, text)
         self.assertNotIn('WARNING', text)
         with open(os.path.join(self.out, NAME), 'rb') as f:
-            self.assertEqual(hashlib.sha256(f.read()).hexdigest(), build_mod.TESTED[False])
+            self.assertEqual(hashlib.sha256(f.read()).hexdigest(), DATA['output']['sha256'])
 
     def test_warns_about_a_second_file(self):
         with open(os.path.join(self.out, 'other.VSB'), 'wb'):
@@ -113,7 +131,7 @@ class WrongFile(Case):
         with open(os.path.join(self.out, NAME), 'rb') as f:
             new = f.read()
         os.remove(os.path.join(self.out, NAME))
-        self.refused(new, 'already patched')
+        self.refused(new, 'already patched, to version 2.19 of this mod')
 
     def test_other_kinds(self):
         for d, m in ((b'', "isn't a minilogue xd firmware file"), (b'hello' * 99, "isn't a minilogue xd firmware file"),
@@ -125,30 +143,91 @@ class WrongFile(Case):
 
     def test_missing_file_and_no_arguments(self):
         for a, code, m in (([os.path.join(self.dir, 'none')], 1, "can't read"), ([self.dir], 1, "can't read"),
-                           ([], 2, 'KORG_FILE'), (['-h'], 2, 'KORG_FILE'), (['a', 'b', 'c'], 2, 'KORG_FILE')):
+                           ([], 2, 'KORG_FILE'), (['-h'], 2, 'KORG_FILE'), (['a', '--version'], 2, 'KORG_FILE'),
+                           (['a', '--other'], 2, 'KORG_FILE'), (['a', '--list'], 2, 'KORG_FILE'), (['a', 'b', 'c'], 2, 'KORG_FILE')):
             text = io.StringIO()
             with contextlib.redirect_stdout(text):
                 self.assertEqual(patch.main(a), code)
             self.assertIn(m, text.getvalue())
 
 
+class Versions(Case):
+    def test_only_one(self):
+        """No question while there's nothing to choose. Naming it works too, and a wrong one is refused."""
+        code, text = self.run_it(STOCK, '--version', '2.19', self.out)
+        self.assertEqual((code, os.listdir(self.out)), (0, [NAME]), text)
+        code, text = self.run_it(STOCK, self.out, '--version', '2.16')
+        self.assertEqual(code, 2)
+        self.assertIn("there's no version 2.16", text)
+
+    def test_two(self):
+        path, second = two_versions(self.dir)
+        with mock.patch.object(patch, 'LIST', path):
+            code, text = self.run_it()                          # never guesses
+            self.assertEqual((code, os.listdir(self.out)), (2, []), text)
+            for m in ('choose a version', '2.19', '2.90  Second. Made up.', '--version 2.19'):
+                self.assertIn(m, text)
+            code, text = self.run_it(STOCK, self.out, '--version', '2.19')
+            self.assertEqual((code, os.listdir(self.out)), (0, [NAME]), text)
+            with open(os.path.join(self.out, NAME), 'rb') as f:
+                self.assertEqual(hashlib.sha256(f.read()).hexdigest(), DATA['output']['sha256'])
+            os.remove(os.path.join(self.out, NAME))
+            code, text = self.run_it(STOCK, '--version', '2.90', self.out)
+            self.assertEqual((code, os.listdir(self.out)), (0, ['minilogue_xd_SYSTEM_ver0290.vsb']), text)
+            with open(os.path.join(self.out, 'minilogue_xd_SYSTEM_ver0290.vsb'), 'rb') as f:
+                self.assertEqual(f.read(), second)
+            os.remove(os.path.join(self.out, 'minilogue_xd_SYSTEM_ver0290.vsb'))
+            code, text = self.run_it(second, self.out, '--version', '2.19')     # the other version's file
+            self.assertEqual((code, os.listdir(self.out)), (1, []), text)
+            self.assertIn('already patched, to version 2.90', text)
+
+    def test_list(self):
+        text = io.StringIO()
+        with contextlib.redirect_stdout(text):
+            self.assertEqual(patch.main(['--list']), 0)
+        self.assertIn('2.19  ' + ENTRIES[0]['title'], text.getvalue())
+
+    def test_bad_list(self):
+        path, _ = two_versions(self.dir)
+        with open(path, encoding='utf-8') as f:
+            good = json.load(f)
+        for bad in BAD_LISTS(good):
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(bad)
+            with mock.patch.object(patch, 'LIST', path):
+                self.refused(STOCK, 'the list of versions is damaged or missing')
+
+
+def BAD_LISTS(good):
+    a, b = good
+    return ['[', 'null', '[]', '{}', json.dumps([{**a, 'version': '2.20'}]), json.dumps([a, a]), json.dumps([{**a, 'about': ''}]),
+            json.dumps([{k: v for k, v in a.items() if k != 'title'}]), json.dumps([{**a, 'data': '../first.json'}]), json.dumps([a, 'x'])]
+
+
 class PatchData(Case):
+    def test_is_the_published_file(self):
+        """2.19, as flashed and tested on a Module on 2026-12-29"""
+        self.assertEqual(DATA['output']['sha256'][:16], PUBLISHED)
+
+    @unittest.skipIf(build_mod.TESTED[False] is None, 'the source is ahead of the published patch until it was tested on a Module')
     def test_is_up_to_date(self):
         """The data in the repository is what the source gives. If not: build_mod.py KORG_FILE --data"""
         self.assertEqual(DATA['source_sha256'], build_mod.source_hash())
         vsb, plist, vlist = build_mod.build(STOCK)
         self.assertEqual(json.loads(json.dumps(build_mod.patch_data(vsb, plist, vlist))), DATA)
         self.assertEqual(DATA['output']['sha256'], build_mod.TESTED[False])
-        d = patching.load(patch.DATA)
+        d = patching.load(DATA_FILE)
         self.assertEqual((d['changes']['main'], d['changes']['voice']), (plist, vlist))
 
     def broken(self, edit, message):
         d = copy.deepcopy(DATA)
         d = edit(d) or d
-        path = os.path.join(self.dir, 'data.json')
-        with open(path, 'w') as f:
+        with open(os.path.join(self.dir, 'data.json'), 'w') as f:
             f.write(d if isinstance(d, str) else json.dumps(d))
-        with mock.patch.object(patch, 'DATA', path):
+        path = os.path.join(self.dir, 'versions.json')
+        with open(path, 'w') as f:
+            json.dump([{**ENTRIES[0], 'version': d['version'] if isinstance(d, dict) else '2.19', 'data': 'data.json'}], f)
+        with mock.patch.object(patch, 'LIST', path):
             self.refused(STOCK, message)
             self.refused(STOCK, FAULT)
 
