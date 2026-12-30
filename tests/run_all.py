@@ -1,4 +1,4 @@
-"""Runs every test, at most 5 at a time, each in its own process. Exit code 0 means all passed.
+"""Runs every test, at most 4 at a time, each in its own process. Exit code 0 means all passed.
 
 Needs the packages unicorn and capstone, the Arm GNU toolchain, and Korg's 2.10 file in XD_VSB."""
 import glob
@@ -21,7 +21,7 @@ def jobs():
         cls = None
         with open(f) as src:
             for line in src:
-                m = re.match(r'class (\w+)\((?:unittest|test_main|Case\))', line)
+                m = re.match(r'class (\w+)\((?:unittest|test_main|V1|Case\))', line)
                 if m:
                     cls = m.group(1)
                     split = any(n in f for n in ('test_tools', 'test_timing', 'test_patch'))
@@ -56,7 +56,7 @@ with os.fdopen(fd, 'wb') as f:
 os.environ['XD_MOD_BUILT'] = built
 todo = sorted(jobs(), key=lambda j: 'timing' not in j[0] and j[1] not in ('Baseline', 'Storage', 'ModStorage', 'StockBehavior', 'Envelope',
                                                      'Popups', 'Menu', 'Saving', 'Same'))
-with ThreadPoolExecutor(5) as pool:                  # 5 of 8 cores
+with ThreadPoolExecutor(4) as pool:                  # leaves the computer usable
     results = list(pool.map(run, todo))
 os.remove(built)
 for (f, name), ok, n, out in results:

@@ -41,5 +41,32 @@
   "menu LFO2 Voice Sync": "a0657987324acc19",
   "menu rate bpm": "fc77eaae29449780",
   "menu minus": "4891d427bb9f3142"
+ },
+ "waves": {
+  "popup edit 1": "ec3d442d51fbb9e7",
+  "popup 1 rsaw": "736bc136ea7be07b",
+  "popup 1 s&g": "e60363c4a574a0e5",
+  "popup 1 s&h": "3155ca3c2d6d15d7",
+  "popup edit 2": "6018b2aa5a5d2644",
+  "popup 2 rsaw": "c56f485a1c55c15c",
+  "popup 2 s&g": "c9f2cd6db2a0b079",
+  "popup 2 s&h": "097bfffdfd4f1474",
+  "menu 2 1": "989d26f8915f0ec8",
+  "menu 2 2": "cc496a2f0c624294",
+  "menu 2 3": "16d200959518d9e8",
+  "menu 2 4": "231e429c1c64a951",
+  "menu 2 5": "e740cfd7fefbf79a",
+  "menu 2 6": "d6a9b7c083d10e4e",
+  "menu 2 7": "d5f22b129ea59f62",
+  "menu 2 8": "2770027dce39a833",
+  "menu 7 1": "848fb7ade03d449a",
+  "menu 7 2": "b44a01fac08588b0",
+  "menu 7 3": "32d8207256fac78f",
+  "menu 7 4": "49192db3f415de2d"
+ },
+ "routes": {
+  "popup 1": "331c895a8deb378f",
+  "popup 2": "e4fe91686d793572",
+  "menu 2 3": "26bd3bb958abcf4d"
  }
 }

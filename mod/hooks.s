@@ -24,6 +24,12 @@
     pop {r1-r3, ip, lr}
 .endm
 
+.ifdef PLUS
+    .equ LAST_ID, 0xEB
+.else
+    .equ LAST_ID, 0xEA
+.endif
+
 @ 0x08042044, replaces "ldrb.w r4, [sp, #3]". r6 = 0-1023
 ENTRY h_knob
     ldrb.w r4, [sp, #3]
@@ -56,7 +62,103 @@ ENTRY h_load
     push {r0, lr}
     CALL mod_load
     pop {r0, lr}
+.ifdef PLUS
+    push {r4, lr}
+    ldr ip, =0x08045D8C + 1
+    blx ip
+    push {r0, r1}
+    CALL mod_loaded
+    pop {r0, r1}
+    pop {r4, pc}
+.else
     GOTO 08045D8C
+.endif
+
+.ifdef PLUS
+@ 0x0802A7C8 and 0x0802A996, jumps to 0x08029C34: LFO1's wave, and one-shot on or off, go to the voices
+ENTRY h_wave1
+    CALL mod_wave1
+    bx lr
+ENTRY h_shot1
+    CALL mod_shot1
+    bx lr
+
+@ 0x08047492 and 0x08047582, a motion's value goes to a parameter, and the program's own comes back.
+@ Both replace "ldrb r0, [r3, #0x16]; blx r2". r1 = value, r4 = parameter
+ENTRY h_motion
+    ldrb r0, [r3, #0x16]
+    cmp r4, #0x36
+    beq 1f
+    cmp r4, #0x3A
+    beq 2f
+    bx r2
+1:  mov r0, r1
+    b.w mod_motion1
+2:  mov r0, r1
+    b.w mod_motion_target
+ENTRY h_motion_end
+    ldrb r0, [r3, #0x16]
+    cmp r4, #0x36
+    beq 1f
+    cmp r4, #0x3A
+    beq 2f
+    bx r2
+1:  mov r0, r1
+    b.w mod_motion1_end
+2:  mov r0, r1
+    b.w mod_motion_target_end
+
+@ 0x08045078 and 0x08045090, jumps to 0x0802A724: LFO1's target or INT goes to the voices. r1 = target, r2 = INT
+ENTRY h_target1
+    CALL mod_target1
+    bx lr
+ENTRY h_int1
+    CALL mod_int1
+    bx lr
+
+@ 0x08045328, a changed parameter goes to the motion recording. Was a call to 0x08044D2C. r0 = parameter
+ENTRY h_record
+    cmp r0, #0x36
+    bne 1f
+    ldr r3, =0x20015840
+    ldrb.w r3, [r3, #187]               @ hold: only the normal wave behind a second one
+    cbz r3, 1f
+    bx lr
+1:  ldr r3, =0x08044D2C + 1
+    bx r3
+
+@ 0x0802AAE4, in the timer interrupt, only when voices (r4) have to be told that LFO1 starts over.
+@ Was a call to 0x0802AA04. r6 = 0x2000BE64
+ENTRY h_lfo1_end
+    ldr r0, =0x20015840
+    ldrb.w r1, [r0, #329]               @ aim: LFO2 moves LFO1's rate. Then the end of a cycle here means nothing,
+    lsls r1, r1, #30
+    bpl 2f
+    ldr r4, [r6, #0x64]                 @ and only a note or the arpeggiator starts it over
+    cbz r4, 3f
+2:  ldrb.w r1, [r0, #184]               @ second
+    lsls r1, r1, #31
+    bpl 1f
+    ldrb r1, [r6, #-0x11]               @ Korg's wave: with the saw, all is as in stock
+    cmp r1, #2
+    beq 1f
+    mov r0, r4
+    bl mod_lfo1_ended
+    movs r3, #0
+    str r3, [r6, #0x64]
+3:  pop.w {r4-r8, pc}                   @ as Korg's function does
+1:  ldr r0, =0x0802AA04 + 1
+    bx r0
+
+@ 0x08023DEA, key sync restarts LFO1. Was a call to 0x0802AB30. r0 = timbre, r1 = voices
+ENTRY h_lfo1_note
+    push {r0, r1, r2, lr}
+    ldr r2, =0x0802AB30 + 1
+    blx r2
+    pop {r0, r1}
+    bl mod_lfo1_restarted
+    pop {r2, pc}
+.endif
 
 @ Three calls to 0x080522F4, copy(r0 = to, r1 = from, r2 = size). Returns r0.
 .macro COPY_THEN fn
@@ -99,7 +201,7 @@ ENTRY h_max
 ENTRY h_set
     cmp r0, #0xE0
     blo 1f
-    cmp r0, #0xEA
+    cmp r0, #LAST_ID
     bhi 1f
     b.w mod_set
 1:  mov r2, r1

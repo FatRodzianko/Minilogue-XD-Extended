@@ -43,7 +43,7 @@ On Linux or Mac:
 XD_VSB=/path/to/minilogue_xd_SYSTEM_ver0210.vsb python3 tests/run_all.py
 ```
 
-All 185 tests should pass. After you change the mod, those that need the new version tested on a unit are skipped as long as `TESTED` is `None` for it. It takes two to four minutes. A few of them fail if your compiler gives a different file than the tested one.
+All 318 tests should pass. After you change the mod, those that need the new version tested on a unit are skipped as long as its `tested` in `tools/build_mod.py` is `None`. It takes about five minutes. A few of them fail if your compiler gives a different file than the tested one.
 
 The emulator doesn't cover sound, real timing, the real panel, or the transfer to the unit.
 
@@ -57,7 +57,7 @@ The emulator doesn't cover sound, real timing, the real panel, or the transfer t
 python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb --data
 ```
 
-This only works if the result is the tested file, whose SHA-256 is in `TESTED` in `tools/build_mod.py`. Change that only after testing your build on a unit. `tests/test_patch.py` fails if the data and the source don't match.
+This only works if the result is the tested file, whose SHA-256 is in `BUILDS` in `tools/build_mod.py`. Change that only after testing your build on a unit. `tests/test_patch.py` fails if the data and the source don't match.
 
 ### Offering another version
 
@@ -87,10 +87,18 @@ This makes the 2.18 test build: 2.19 with load meters. While you hold SHIFT, EG 
 - **Left half of the knob: the main chip**, for example `CPU 85%  LATE 0`. CPU is the longest time the effects took for one block of sound, as a share of the time available. LATE counts the blocks that weren't finished in time. Ignore the first reading after loading a program. Loading always shows a high value.
 - **Right half: the voice chips**, for example `VCE 82%  LATE 0`, the highest of the four voices. `VCE --` means that not all voices have been asked since the last reading, so wait a second. `VCE FULL` means that a voice had no time to answer.
 
+## Version 2
+
+```
+python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb --plus
+```
+
+This makes version 2, which isn't finished and isn't offered by the patchers yet. It's version 1 plus a fix in Korg's own code (`mod/voice/fixes.s`), three more waves for both LFOs, and the other LFO's rate as a target for each (the parts marked `PLUS`). In it, SHIFT + LFO WAVE picks the new waves (top reverse saw, middle sample & glide, bottom sample & hold), SHIFT + LFO MODE picks the LFO, SHIFT + LFO TARGET makes the other LFO's rate the target (top LFO1's, middle LFO2's), with INT as the amount, and LFO2's menu page is on button 2. `BUILDS` in `tools/build_mod.py` lists what can be built. Version 1 must stay byte for byte the tested file, whatever is added to version 2.
+
 ## Changing the mod
 
 - Read [How it works](HOW-IT-WORKS.md) first, above all [Speed](HOW-IT-WORKS.md#speed).
-- Give your build its own version number, `VERSION` in `tools/build_mod.py`. Two different files with the same number are hard to tell apart on the unit.
+- Give your build its own version number, in `BUILDS` in `tools/build_mod.py`. Two different files with the same number are hard to tell apart on the unit.
 - Never change the first 32 KB of the main chip's firmware. Update mode is in there, and it's the way back.
 - Run all tests before you flash anything, and make sure you can go back to stock.
 

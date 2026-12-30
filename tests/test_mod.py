@@ -129,9 +129,9 @@ class Build(unittest.TestCase):
         self.assertEqual((a['version'], b['version']), ('2.19', '2.10'))
         self.assertEqual((a['panel'], a['progs']), (b['panel'], b['progs']))   # voice: test_voice.py
 
-    @unittest.skipIf(build_mod.TESTED[False] is None, 'this version has not been tested on a Module')
+    @unittest.skipIf(build_mod.TESTED['basic'] is None, 'this version has not been tested on a Module')
     def test_is_the_file_that_was_flashed(self):
-        self.assertEqual(hashlib.sha256(VSB).hexdigest(), build_mod.TESTED[False])
+        self.assertEqual(hashlib.sha256(VSB).hexdigest(), build_mod.TESTED['basic'])
 
     def test_ram_is_unused_in_stock(self):
         """No pointer in stock leads into the 2.5 KB the state lives in."""

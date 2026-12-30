@@ -99,6 +99,52 @@ The code is at `0x0801eee0`. The main loop's part of the data is at `0x2000dc00`
 | Command tables | Five new commands. `0x39` and `0x4D` go through our code. |
 | `0x080001fc` | Version 1.06, or 1.05 in the test build |
 
+### Voice chip, only in version 2
+
+| Address | Change |
+|---|---|
+| `0x08006f24` | The VPM engine has just worked out a new attack. A note that has started but hasn't left 0 gets it too. |
+
+This fixes a fault in stock. A note's start copies the attack, but the engine only takes a program's settings in when it computes the next block of sound. So the first note after power-on rises with the engine's default attack, about 100 times slower than the programs' own. On a factory program with the CREEP type, that's about 10 ms of noise. **[unit]**, cause **[run]**
+
+Version 2 also gives both LFOs three more waves: reverse saw, sample & glide and sample & hold.
+
+| Address | Change |
+|---|---|
+| `0x08000ac2` | LFO1's fourth wave. Korg's code for it is there but can't be reached from the panel, and gives its random value for one step only. It now makes the three new waves. |
+| `0x08000b12` | LFO1's wave value is ready. From here, version 2 has its own copy of what Korg's code does with it, and goes straight on with LFO2. So `0x08000b54` isn't changed. The chip's code cache holds only 1 KB, and each jump back and forth cost time. |
+| `0x08000c04` | As in version 1, and the random waves go on in a silent voice |
+| `0x0800593c` | Main loop, the call before the LEDs: new rates for LFOs whose rate the other one moves |
+
+| Command | Data | |
+|---|---|---|
+| `0x08` | n, as before, plus bit 4 random, bit 5 glide | LFO2's reverse saw is its saw with INT turned around |
+| `0x0A` | n = 0 LFO2, 2 LFO1 | With a random wave: the cycle has ended |
+| `0x0C` | n, value (4 bytes) | Restarts a random wave with this value |
+| `0x38` | As Korg's, and LFO1's own rate is remembered | |
+| `0x0D` | 2, bit 5 glide, bit 6 reverse | What LFO1's fourth wave is |
+| `0x0E` | LFO2 on LFO1, LFO1 on LFO2, 2 bytes each | The INT of an LFO whose target is the other one's rate, -511 to 511, plus 512. Its amounts for pitch, shape and cutoff are 0 then. |
+
+- Each voice draws its next value from the last one when its cycle ends. The main chip's restart comes a little before or after that, so the voice only draws at the restart if it hasn't just done so. Otherwise there would be two steps close together.
+- With voice sync, the main chip computes the same row of values and sends them, so the voices can't drift apart. Without it, one short packet serves all voices. A value for each voice took so long to receive that the longest audio block rose by 10 % of the time available. **[emulator]**
+- A restart moves a glide's start to where it is now, so it never jumps.
+- The other LFO's rate as a target works as if the moving LFO turned the other one's RATE knob: by INT knob steps times its wave value, from -1 to 1, up and down from the set rate. The ends are the knob's own, 0.01 and 27.7 Hz.
+- The voice's main loop works the new rate out every 0.1 ms, before Korg's work for the LEDs. So it costs the control interrupt nothing. It turns the set rate into a knob position and back by eight straight lines that follow Korg's curve within about 2 % or 3 knob steps. A rate from BPM mode works the same way, but the LFO leaves the beat while its rate moves.
+- Only the voices know then when that LFO's cycle ends, so the main chip sends no restarts for it, except for a note with key sync and the start of the arpeggiator.
+- Without such a target the output is the same bit for bit as without this feature. **[run]**
+
+### Main chip, only in version 2
+
+| Address | Change |
+|---|---|
+| `0x0802a7c8`, `0x0802a996` | LFO1's wave and one-shot go to the voices. Choosing one of Korg's waves ends a new one. The exception is MIDI CC 57 with the wave on the same switch position: Korg's code ignores a value that hasn't changed. |
+| `0x0802aae4` | Timer interrupt, LFO1's cycle has ended. With a random wave, the sending task sends the restart. If LFO2 moves LFO1's rate, only restarts from notes and the arpeggiator go out. |
+| `0x08023dea` | Key sync restarts LFO1. With a random wave, the voices already have the restart and the new value, before the note. |
+| `0x08047492`, `0x08047582`, `0x08045328` | A motion of LFO1's wave or target has only Korg's three. While it plays one, the program keeps its new wave or target, which comes back after it. Choosing a new one isn't recorded as a motion. |
+| `0x08041b7e` | The same hook as in version 1. SHIFT + LFO TARGET makes the other LFO's rate the target. |
+| `0x08045078`, `0x08045090` | LFO1's target and INT go to the voices, whether they come from the panel, the menu, MIDI, a motion or the joystick. If LFO1's target is LFO2's rate, INT goes there. Choosing one of Korg's targets ends that, except by MIDI CC 56 with the target Korg's code has already. |
+| `0x0806f534`, `0x0806f778` | Menu pages of buttons 2 and 7 |
+
 ## Storage in programs
 
 A program is 1,024 bytes, and the main part is full. But each of the 64 motion steps has 6 bits that stock ignores: its read and write routines gave the same results with all of them 0 and all 1. **[run]** They're zero in all 200 factory programs.
@@ -116,7 +162,9 @@ Those are the top 6 bits of data byte 6 of each step. Taken step by step and slo
 | 9 | LFO2 wave, mode and target, 2 bits each from the lowest |
 | 10-11, 12-13 | LFO2 rate (0-1023), int (1-1023, 512 is none), low byte first |
 | 14 | LFO2 target osc (2 bits), key sync, voice sync (1 bit each) |
-| 15-45 | Zero. Free for later. Zero must always mean "as stock". |
+| 22 | Only version 2: bit 0 LFO1, bit 1 LFO2 has the second wave of its switch position. The normal wave setting keeps the first one, and that's what version 1 and stock play. |
+| 23 | Only version 2: the target is the other LFO's rate. Bit 1 for LFO1, bit 2 for LFO2. Any other bit makes the whole byte count as 0. The normal target setting is kept, and that's what version 1 and stock play. |
+| 15-21, 24-45 | Zero. Free for later. Zero must always mean "as stock". |
 | 46-47 | CRC-16 (start `0xffff`, polynomial `0x1021`) of bytes 0-45, low byte first |
 
 - A wrong mark, CRC or value makes the program load as AR without LFO2.

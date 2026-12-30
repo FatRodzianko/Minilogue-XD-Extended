@@ -55,12 +55,12 @@ class Meter(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.vsb = T.build_mod.build(T.STOCK, meter=True)[0]
+        cls.vsb = T.build_mod.build(T.STOCK, kind='meter')[0]
         cls.main = main_part(cls.vsb)
 
-    @unittest.skipIf(T.build_mod.TESTED[True] is None, 'this version has not been tested on a Module')
+    @unittest.skipIf(T.build_mod.TESTED['meter'] is None, 'this version has not been tested on a Module')
     def test_is_the_file_that_was_flashed(self):
-        self.assertEqual(hashlib.sha256(self.vsb).hexdigest(), T.build_mod.TESTED[True])
+        self.assertEqual(hashlib.sha256(self.vsb).hexdigest(), T.build_mod.TESTED['meter'])
 
     def test_not_in_the_final_version(self):
         """Korg's audio routines and SHIFT + EG INT are stock's."""

@@ -25,9 +25,17 @@ typedef struct {
    stock never uses. Together that's 48 bytes. All zero: a program without our settings.
    Later settings go into the unused bytes, so 0 there must always mean "as stock". */
 enum { STEPS = 64, BLOCK = 48, MARK = 0xE6, VERSION = 1 };
-enum { B_MARK, B_VERSION, B_TYPE, B_RELEASE_SET, B_SUSTAIN, B_RELEASE = 6, B_LFO = 8, B_CRC = 46 };
+enum { B_MARK, B_VERSION, B_TYPE, B_RELEASE_SET, B_SUSTAIN, B_RELEASE = 6, B_LFO = 8, B_SECONDS = 22, B_AIMS, B_CRC = 46 };
 /* B_LFO: 1 if LFO2 is used, wave | mode << 2 | target << 4, rate (2), depth (2),
-   osc | key sync << 2 | voice sync << 3. LFO3 would take the next 7. */
+   osc | key sync << 2 | voice sync << 3. LFO3 would take the next 7.
+   B_SECONDS, version 2: see lfo_seconds. Version 1 plays the wave these belong to instead.
+   B_AIMS, version 2: whose rate LFO1 (bits 0-1) and LFO2 (2-3) move: 1 LFO1, 2 LFO2, 0 none. */
+
+#ifdef PLUS
+#define MORE(x) , x
+#else
+#define MORE(x)
+#endif
 
 static const char *const TYPE[] = {"AR", "ADSR", "ASR"};
 
@@ -46,7 +54,7 @@ static u32 crc(const u8 *b)
 }
 
 /* Reads a sequence's settings. Returns 0 and leaves the defaults if it holds none, or bad ones. */
-static u32 unpack(const u8 *seq, Eg *e, Lfo *l)
+static u32 unpack(const u8 *seq, Eg *e, Lfo *l MORE(More *m))
 {
     u8 b[BLOCK], *f = b + B_LFO;
     Lfo n;
@@ -54,6 +62,9 @@ static u32 unpack(const u8 *seq, Eg *e, Lfo *l)
     e->type = e->release_set = 0;
     e->sustain = e->release = 0;
     *l = n = LFO_OFF;
+#ifdef PLUS
+    m->seconds = m->aims = 0;
+#endif
     if (seq[0] != 'S' || (seq[1] != 'Q' && (seq[1] != 'E' || seq[2] != 'Q' || seq[3] != 'D')))
         return 0;                                              /* the two marks stock takes */
     for (i = 0; i < STEPS; i++) {
@@ -86,6 +97,12 @@ static u32 unpack(const u8 *seq, Eg *e, Lfo *l)
     e->release_set = b[B_RELEASE_SET];
     e->sustain = b[B_SUSTAIN] | b[B_SUSTAIN + 1] << 8;
     e->release = b[B_RELEASE] | b[B_RELEASE + 1] << 8;
+#ifdef PLUS
+    m->seconds = b[B_SECONDS] & 3;
+    i = b[B_AIMS];                                             /* the LFO it goes to, bits 0-1 for LFO1, 2-3 for LFO2 */
+    if (!(i & ~6u))                                            /* only to the other one, and nothing from a later version */
+        m->aims = i >> 1;
+#endif
     return 1;
 }
 
@@ -98,7 +115,12 @@ void mod_pack(u8 *seq)
     Lfo l;
     lfo_get(&l);
     lfo = !lfo_same(&l, &LFO_OFF);
+#ifdef PLUS
+    lfo |= lfo_seconds() >> 1;
+    if (!e.type && !e.release_set && !e.sustain && !lfo && !lfo_seconds() && !lfo_aims())
+#else
     if (!e.type && !e.release_set && !e.sustain && !lfo)
+#endif
         return;
     for (i = 0; i < BLOCK; i++)
         b[i] = 0;
@@ -119,6 +141,10 @@ void mod_pack(u8 *seq)
         f[5] = l.depth >> 8;
         f[6] = l.osc | l.keysync << 2 | l.voicesync << 3;
     }
+#ifdef PLUS
+    b[B_SECONDS] = lfo_seconds();
+    b[B_AIMS] = lfo_aims() << 1;                               /* LFO1 to 2: 2, LFO2 to 1: 4 */
+#endif
     i = crc(b);
     b[B_CRC] = i;
     b[B_CRC + 1] = i >> 8;
@@ -144,7 +170,10 @@ void mod_clean(u8 *seq)
     Eg e;
     Lfo l;
     u32 i;
-    if (unpack(seq, &e, &l))
+#ifdef PLUS
+    More more;
+#endif
+    if (unpack(seq, &e, &l MORE(&more)))
         for (i = 0; i < STEPS; i++)
             seq[step_at(i)] &= 3;
 }
@@ -309,12 +338,18 @@ void mod_load(const u8 *prog, const u8 *seq)
 {
     Eg e;
     Lfo l;
+#ifdef PLUS
+    More more;
+#endif
     S.last[0] = S.last[1] = UNKNOWN;
     if (PANEL_STATE == 7) {
         lfo_load(0);
         return;
     }
-    unpack(program_valid(prog) ? seq ? seq : prog + 0xA0 : (const u8 *)"", &e, &l);
+    unpack(program_valid(prog) ? seq ? seq : prog + 0xA0 : (const u8 *)"", &e, &l MORE(&more));
+#ifdef PLUS
+    lfo_load_more(&more);
+#endif
     lfo_load(&l);
     S.eg = S.saved = e;
     if (S.sent_sustain)                                        /* always send it again, as stock does its own */

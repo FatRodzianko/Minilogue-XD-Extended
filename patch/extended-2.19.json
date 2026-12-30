@@ -11,7 +11,7 @@
   "file": "minilogue_xd_SYSTEM_ver0219.vsb",
   "sha256": "27fbabc63180638387ed888ab1c1a6076461129db396f12a5deae16aa53338a0"
  },
- "source_sha256": "163b0eb199e6cc0194805e161da6950335b748f9031a5fedb224dd6a972bf8c9",
+ "source_sha256": "2f249321a066f03d916ce6f06884dc58f74307fbefc0c20105b61f453ba6f1ea",
  "compiler": "15.2.1",
  "main": [
   {
@@ -162,11 +162,6 @@
    "new": "1ef03ebb"
   },
   {
-   "at": "08000b54",
-   "old": "07f19005",
-   "new": "1ef024ba"
-  },
-  {
    "at": "080057d0",
    "old": "204a0221",
    "new": "19f086bb"
@@ -200,6 +195,11 @@
    "at": "0800344c",
    "old": "b4f88c30",
    "new": "1bf048fe"
+  },
+  {
+   "at": "08000b54",
+   "old": "07f19005",
+   "new": "1ef024ba"
   },
   {
    "at": "0800d652",

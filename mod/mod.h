@@ -9,6 +9,7 @@ typedef uint32_t u32;
 
 /* Korg's functions */
 #define FN(addr, ret, ...) ((ret (*)(__VA_ARGS__))((addr) | 1))
+#define step_held       FN(0x0802071C, u32, void)              /* the controls set a step's motion now */
 #define shift_held      FN(0x08043724, u32, void)
 #define send_sustain    FN(0x0802A6D2, u32, u32, u32)          /* (unused, 0-1023) */
 #define send_release    FN(0x0802A6DA, u32, u32, u32)          /* (unused, 0-1023) */
@@ -26,6 +27,10 @@ typedef uint32_t u32;
 #define voice_packet    FN(0x0802840C, u32, u32, u8 *, u32)    /* (voices, packet, size) */
 #define pitch_depth     FN(0x0802A4B2, int, u32)               /* LFO INT to pitch */
 #define tempo_rate_text FN(0x0802A95E, void, char *, u32)      /* LFO RATE in BPM mode */
+#define set_param       FN(0x08046A2C, void, u32, u32)         /* as from the menu */
+#define send_lfo1_wave  FN(0x08029C34, u32, u32, u32)          /* (voices, wave | one-shot << 2) */
+#define send_lfo1_amounts FN(0x0802A724, u32, u32, u32, u32)   /* (0, target, INT 0-1023) */
+#define restart_lfo1    FN(0x0802AB30, void, u32, u32)         /* (0, voices) */
 #define set_signal      FN(0x080090FC, void, u32, u32)         /* (task, bits), interrupts masked */
 
 /* Korg's data */
@@ -42,7 +47,11 @@ enum { TOP = 1023 };
 
 /* Menu numbers unused by stock. The order of the LFO2 ones is that of the menu. */
 enum { M_TYPE = 0xE0, M_SUSTAIN, M_RELEASE,
-       M_WAVE, M_MODE, M_TARGET, M_RATE, M_DEPTH, M_OSC, M_KEYSYNC, M_VOICESYNC, M_END };
+       M_WAVE, M_MODE, M_TARGET, M_RATE, M_DEPTH, M_OSC, M_KEYSYNC, M_VOICESYNC,
+#ifdef PLUS
+       M_LFO1_WAVE,
+#endif
+       M_END };
 
 typedef struct {                                               /* one LFO's settings */
     u8 wave, mode, target, osc, keysync, voicesync;            /* numbers as LFO1's parameters */
@@ -63,6 +72,16 @@ u32 lfo_same(const volatile Lfo *a, const volatile Lfo *b);
 void lfo_get(Lfo *to);
 void lfo_written(void);
 void lfo_load(const Lfo *l);                                   /* 0: Load Panel */
+#ifdef PLUS
+/* Version 2's waves are the second ones of the three switch positions: sample & hold for square, sample & glide
+   for triangle, reverse saw for saw. Bit 0: LFO1 has the second one, bit 1: LFO2. Its wave stays the first. */
+u32 lfo_seconds(void);
+/* A target can also be the other LFO's rate. The normal one is kept, but not used then.
+   Bit 0: LFO1 moves LFO2's rate, bit 1: LFO2 moves LFO1's. */
+typedef struct { u8 seconds, aims; } More;
+u32 lfo_aims(void);
+void lfo_load_more(const More *m);                             /* before lfo_load */
+#endif
 u32 lfo_knob(u32 param, u32 v);
 u32 lfo_switch(u32 sw, u32 position);
 u32 lfo_value(u32 id);

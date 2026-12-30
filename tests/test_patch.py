@@ -209,13 +209,13 @@ class PatchData(Case):
         """2.19, as flashed and tested on a Module on 2026-12-29"""
         self.assertEqual(DATA['output']['sha256'][:16], PUBLISHED)
 
-    @unittest.skipIf(build_mod.TESTED[False] is None, 'the source is ahead of the published patch until it was tested on a Module')
+    @unittest.skipIf(build_mod.TESTED['basic'] is None, 'the source is ahead of the published patch until it was tested on a Module')
     def test_is_up_to_date(self):
         """The data in the repository is what the source gives. If not: build_mod.py KORG_FILE --data"""
         self.assertEqual(DATA['source_sha256'], build_mod.source_hash())
         vsb, plist, vlist = build_mod.build(STOCK)
         self.assertEqual(json.loads(json.dumps(build_mod.patch_data(vsb, plist, vlist))), DATA)
-        self.assertEqual(DATA['output']['sha256'], build_mod.TESTED[False])
+        self.assertEqual(DATA['output']['sha256'], build_mod.TESTED['basic'])
         d = patching.load(DATA_FILE)
         self.assertEqual((d['changes']['main'], d['changes']['voice']), (plist, vlist))
 

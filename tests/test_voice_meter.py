@@ -13,7 +13,7 @@ import test_voice as V  # noqa: E402
 from voicechip import LFOS, STACK, STOP, Chip, b7  # noqa: E402
 import xdfw  # noqa: E402
 
-VSB, PLIST, VLIST = T.build_mod.build(T.STOCK, meter=True)
+VSB, PLIST, VLIST = T.build_mod.build(T.STOCK, kind='meter')
 MAIN, VOICE = main_part(VSB), xdfw.check(VSB)['voice']
 CYCLES, CYCLES_ON, DMA_FLAGS, AUDIO, BLOCK = 0xE0001004, 0xE0001000, 0x40026004, 0x08001364, 27648
 UART, UART_DATA, METER = 0x40011000, 0x40011004, 0x2000DCC0
