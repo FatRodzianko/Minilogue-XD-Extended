@@ -1,4 +1,5 @@
 """Version 2: version 1 plus fixes of Korg's own code. So far: the first note of the VPM engine."""
+import json
 import os
 import random
 import struct
@@ -6,10 +7,11 @@ import sys
 import hashlib
 import unittest
 
-from unicorn import UC_HOOK_CODE, arm_const as A
+from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE, arm_const as A
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_mod as T  # noqa: E402
+import test_voice_meter as M  # noqa: E402
 import xdfw  # noqa: E402
 from voicechip import Chip, b7  # noqa: E402
 
@@ -44,14 +46,12 @@ class Files(unittest.TestCase):
 
     def test_versions(self):
         s = xdfw.check(VSB)
-        self.assertEqual((s['version'], s['voice version'], s['panel version']), ('2.24', '1.10', '1.02'))
+        self.assertEqual((s['version'], s['voice version'], s['panel version']), ('2.26', '1.12', '1.02'))
 
 
 class Vpm(Chip):
     def __init__(self, image, preset=CREEP):
-        super().__init__(image)
-        for f in (0x08009358, 0x08009774, 0x0800B8BC):              # Korg's constructors set the engine up
-            self.call(f)
+        super().__init__(image, before=(0x08009358, 0x08009774, 0x0800B8BC))     # Korg's constructors set the engine up
         self.cmd(0x50, [1, 0, 0])
         self.preset(preset)
 
@@ -168,7 +168,7 @@ class FirstNote(unittest.TestCase):
                 c.play(2)                                       # takes the settings in
                 c.off()
                 c.loop()
-            b.write(0x20000000, a.read(0x20000000, 0xFF00))      # the first note is meant to differ, so from here on
+            b.write(0x20000000, a.read(0x20000000, 0xDC00))      # the first note is meant to differ, so from here on
             self.assertTrue(a.play(1) == b.play(1))
             for _ in range(60):
                 i, v = rng.choice((ATTACK, 0x5C, 0x60, 0x40 + rng.randrange(0x10, 0x18))), rng.randrange(1024)
@@ -199,7 +199,7 @@ class FirstNote(unittest.TestCase):
         rise = {}
         for image in (STOCK, PLUS):
             c = Vpm(image)
-            c.write(0x20000000, first.read(0x20000000, 0xFF00))
+            c.write(0x20000000, first.read(0x20000000, 0xDC00))
             r = []
             for v in (700, 100, 900):
                 c.note()
@@ -225,6 +225,211 @@ class FirstNote(unittest.TestCase):
             got.append(seen)
         self.assertEqual(len(got[0]), 1)
         self.assertTrue(got[0] == got[1])
+
+
+
+TICK, IN_FLASH = 0x080007E4, 0x08000000
+RAM_FROM, RAM_TO, ENGINE_RAM, RAM_END = 0x2000DE00, 0x2000EAD8, 0x2000EAE4, 0x2000EECC
+
+
+class Ram(unittest.TestCase):
+    """The control interrupt runs from a copy in RAM. All other tests of the voice chip run that copy as well."""
+
+    def test_what_is_there(self):
+        """The same bytes as in the flash, except for the vector and the four jumps to our hooks"""
+        c = Chip(PLUS)
+        self.assertEqual(c.interrupt, TICK - 0x080007E0 + 0xDFA0)
+        for at, to, n in ((0x08000000, 0x2000DE00, 0x194), (0x080007E0, 0x2000DFA0, 0x45C), (0x080012F8, 0x2000EAB8, 0x20)):
+            a, b = c.read(at, n), c.read(to, n)
+            other = {at + (i & ~3 if at < 0x080007E0 else i) for i in range(n) if a[i] != b[i]}
+            jumps = {0x08000880, 0x08000C04, 0x08000AC2, 0x08000B12}
+            if at == 0x08000000:
+                self.assertEqual(other, {0x080000A4})
+            else:
+                self.assertTrue(all(any(j <= x < j + 4 for j in jumps) for x in other))
+                self.assertEqual({j for j in jumps for x in other if j <= x < j + 4}, jumps if at == 0x080007E0 else set())
+        self.assertEqual(c.read(RAM_END, 0xF00), bytes(0xF00))              # room for the stack: 4.3 KB
+        self.assertEqual(c.read(0x2000DCD8, RAM_FROM - 0x2000DCD8), bytes(RAM_FROM - 0x2000DCD8))
+
+    def test_only_from_the_ram(self):
+        """No instruction of the interrupt comes from the flash anymore, whatever the LFOs do"""
+        rng, seen = random.Random(5), set()
+        for lfo1 in range(4):
+            for lfo2 in (0, 1, 2, 16, 48):
+                c = Chip(PLUS)
+                self.settings(rng, c, lfo1, lfo2)
+                for _ in range(6):
+                    seen |= set(c.count(c.interrupt))
+        self.assertTrue(all(0xDFA0 <= x < RAM_TO - 0x20000000 for x in seen), [hex(x) for x in seen if x > 0xFFFF][:5])
+        self.assertGreater(len(seen), 350)
+
+    @staticmethod
+    def settings(rng, c, lfo1, lfo2):
+        for d in ((0x38, b7(rng.randrange(1 << 27), 4)), (0x0D, [2, rng.choice((32, 64, 0))]), (0x3A, [lfo1]),
+                  (0x39, b7(rng.randrange(1 << 20), 3) + b7(0x1000 + rng.randrange(4000), 2) + b7(0x1000 + rng.randrange(4000), 2)),
+                  (0x4D, [rng.randrange(64)]), (0x06, [0, *b7(rng.randrange(1 << 27), 4)]), (0x08, [0, lfo2 | rng.choice((0, 4))]),
+                  (0x07, [0, *random_target(rng)]), (0x09, [0, rng.randrange(64)])):
+            c.cmd(*d)
+        c.note(rng.randint(3000, 38000))
+
+    def test_same_as_the_flash(self):
+        """All of Korg's RAM, ours, every output and the registers, after every interrupt"""
+        rng = random.Random(11)
+        for k in range(24):
+            state = rng.getstate()
+            a, b = Chip(PLUS), Chip(PLUS)
+            a.write(0xE000ED08, struct.pack('<I', IN_FLASH))
+            self.assertEqual(a.interrupt, TICK)
+            for c in (a, b):
+                rng.setstate(state)
+                self.settings(rng, c, k & 3, (0, 1, 2, 16, 48)[k % 5])
+            for step in range(120):
+                if step == 90:
+                    a.off(), b.off()
+                a.tick(), b.tick()
+                if step % 5 == 0:
+                    a.loop(), b.loop()
+                self.assertEqual(a.out(), b.out())
+                self.assertEqual(a.read(0x2000DC00, 0x54), b.read(0x2000DC00, 0x54))
+            self.assertEqual(a.everything(), b.everything())
+
+    def test_start(self):
+        """The sound's interrupt runs already. The table of vectors is never looked for where it isn't."""
+        c, seen = Chip(PLUS, in_ram=False), []
+        for at in (0xE000ED08, 0x40013800, 0x40023844):
+            c.u.hook_add(UC_HOOK_MEM_WRITE, lambda uc, t, a, n, v, _: seen.append((a, v & 0xFFFFFFFF)), begin=at, end=at + 3)
+        c.start_ram()
+        self.assertEqual(seen, [(0xE000ED08, 0x08000000), (0x40023844, 0x4000), (0x40013800, 3), (0xE000ED08, 0xDE00)])
+        self.assertEqual(0xDE00 % 512, 0)                               # 101 vectors: ARM asks for a multiple of 512
+
+    def test_note_without_an_engine(self):
+        """Korg's code then takes the engine's function from address 0x14, which was the flash and is the RAM now"""
+        for osc in (bytes(0x40), b'UOSC' + bytes(range(1, 61))):
+            c = Chip(PLUS)
+            c.write(0x20008A30, bytes(4))
+            c.write(0x20000000, osc if osc[0] == 0 else bytes(0x40))
+            c.call(0x080014D0)
+            self.assertEqual(c.word(0x20008A24), 0)                     # none: Korg's audio routine makes silence
+            c.write(0x20008A74, b'\x55' * 0x40)
+            c.call(0x08001364)
+            self.assertEqual(c.read(0x20008A74, 0x40), bytes(0x40))
+
+
+def random_target(rng):
+    k = rng.randrange(3)
+    v = rng.randrange(1, 4000)
+    return b7(v * 200 if k == 0 else 0, 3) + b7(0x1000 + (v if k == 1 else 0), 2) + b7(0x1000 + (v if k == 2 else 0), 2)
+
+
+class EngineInRam(unittest.TestCase):
+    """The second half of the VPM engine's loop and its wave functions run from a copy in RAM"""
+    PIECES = ((0x08006A34, 0x08006BD4, 0), (0x08006C2C, 0x08006C52, 0), (0x08006DF0, 0x08006E14, 0), (0x080055BE, 0x0800568C, 0x08006C56 - 0x080055BE))
+
+    @staticmethod
+    def to_ram(at, more=0):
+        return at + more - 0x08006A34 + ENGINE_RAM
+
+    @staticmethod
+    def as_before(c):
+        """The same chip with the engine in the flash, as in 2.25"""
+        c.write(0x08006A34, STOCK[0x6A34:0x6A38])
+        for at, f in ((0x174, 0x080055BF), (0x190, 0x0800561F), (0x1AC, 0x0800561F), (0x1EC, 0x080055BF)):
+            c.write(ENGINE + at, struct.pack('<I', f))
+        c.u.ctl_flush_tb()
+        return c
+
+    def test_what_is_there(self):
+        c = Vpm(PLUS)
+        self.assertEqual(c.read(RAM_END - 4, 4), struct.pack('<I', 0x0800673B))
+        for a, b, more in self.PIECES:
+            got, want = c.read(self.to_ram(a, more), b - a), STOCK[a & 0x1FFFF:b & 0x1FFFF]
+            other = {a + i & ~1 for i in range(b - a) if got[i] != want[i]}
+            self.assertLessEqual(other, {0x08006BBE, 0x08006BC0} if a == 0x08006A34 else set())
+        for at, f in ((0x174, 0x080055BE), (0x190, 0x0800561E), (0x1AC, 0x0800561E), (0x1EC, 0x080055BE)):
+            self.assertEqual(struct.unpack('<I', Vpm(STOCK).read(ENGINE + at, 4))[0], f | 1)        # Korg's pointers
+            self.assertEqual(c.word(ENGINE + at), self.to_ram(f, 0x08006C56 - 0x080055BE) - 0x20000000 | 1)
+
+    def test_same_sound(self):
+        """Every preset, with any settings, pitch, shape and note: sample by sample, and all that the engine keeps"""
+        rng, used, sounds = random.Random(3), set(), set()
+        for k in range(48):
+            a, b = self.as_before(Vpm(PLUS, k % 16)), Vpm(PLUS, k % 16)
+            for c in (a, b):
+                c.neutral()
+            a.note(), b.note(), a.loop(), b.loop()
+            for step in range(12):
+                do = [('param', rng.choice((0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17)), rng.choice((0, 1023, rng.randrange(1024))))
+                      for _ in range(3)]
+                lfo = b7(rng.randrange(1 << 20), 3) + b7(0x1000, 2) + b7(rng.choice((0, 0x1000, 0x1FFF)), 2)
+                out = []
+                for c in (a, b):
+                    for _, i, v in do:
+                        c.param(i, v)
+                    c.cmd(0x4D, [36])                               # LFO1 on the engine's pitch and shape
+                    c.cmd(0x3A, [step & 3])
+                    c.cmd(0x39, lfo)
+                    if step == 5:
+                        c.off(), c.loop(), c.note(3000 + 700 * k), c.loop()
+                    if step == 10:
+                        c.off(), c.loop()
+                    if c is b and step % 4 == 1:
+                        c.tick()
+                        used |= set(c.count(0x08001364))
+                    elif step % 4 == 1:
+                        c.tick()
+                        c.call(0x08001364)
+                    out.append(c.blocks(4))
+                self.assertTrue(out[0] == out[1], (k, step))
+                sounds.add(hash(tuple(out[0])))
+            x, y = [bytearray(c.read(ENGINE, 0x250)) for c in (a, b)]
+            for at in (0x174, 0x190, 0x1AC, 0x1EC):
+                x[at:at + 4] = y[at:at + 4] = bytes(4)
+            self.assertEqual(x, y)
+        self.assertGreater(len(sounds), 400)
+        # it did run there, all of it but the end for a silent engine, and nowhere it shouldn't
+        ram = {x for x in used if x < 0x10000}
+        ok = set()
+        for a, b, more in self.PIECES:
+            ok |= set(range(self.to_ram(a, more) - 0x20000000, self.to_ram(b, more) - 0x20000000))
+        ok |= {RAM_END - 8 - 0x20000000} | set(range(0xDFA0, 0xEAD8))
+        self.assertLessEqual(ram, ok)
+        self.assertGreater(len([x for x in ram if x >= 0xEAE4]), 170)
+        self.assertFalse({x for x in used if 0x08006A38 <= x < 0x08006BC2 or 0x080055BE <= x < 0x0800568C})
+
+
+class Meter(unittest.TestCase):
+    """The test build's load meter"""
+
+    def test_display(self):
+        x = Unit()
+        x.look()
+
+        def answers(load, late):
+            for k in range(4):
+                x.receive_now(M.answer(k, load[k], late))
+        answers((1500,) * 4, 0)                                         # the first ones are about the start-up
+        x.look()
+        self.assertEqual(x.look()[0], 'VCE --')
+        answers((410, 777, 500, 640), 0)
+        self.assertEqual(x.look(), ('VCE 78%', 'LATE 0'))
+        answers((410,) * 4, 2)
+        self.assertEqual(x.look(), ('VCE 41%', 'LATE 8'))
+        self.assertEqual(x.look(M.KNOB_LEFT)[0][:4], 'CPU ')
+
+    def test_no_answer(self):
+        """A voice without time can't tell how many blocks were late, so the display doesn't say 0"""
+        for late, shown in ((0, 'LATE --'), (3, 'LATE 3')):
+            x = Unit()
+            x.write(x.voices, struct.pack('<2H', 100, 990)), x.write(x.voices + 6, [7, 8, 15, 1])
+            x.write(x.voices + 12, struct.pack('<I', late))
+            self.assertEqual(x.look(), ('VCE FULL', shown))
+
+
+class Unit(M.Main):
+    meter, voices = 0x20015990, 0x200159B8
+
+    def __init__(self):
+        super().__init__(xdfw.split(VSB)[1][:xdfw.MAIN])
 
 
 if __name__ == '__main__':

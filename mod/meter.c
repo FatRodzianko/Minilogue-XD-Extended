@@ -21,7 +21,11 @@ typedef struct {
     volatile u32 start, running, counted, longest, late, blocks;
     u32 seen, shown_longest, shown_late;
 } Meter;
+#ifdef PLUS
+#define M (*(Meter *)0x20015990)                               /* after LFO2's variables, which are longer here */
+#else
 #define M (*(Meter *)0x20015940)                               /* unused RAM, cleared at start-up */
+#endif
 
 void meter_arrived(u32 bit)
 {
@@ -118,7 +122,12 @@ typedef struct {
     u16 last_late[4];
     u16 korg_waits;                                            /* rounds that Korg's own question is open */
 } Voices;
+#ifdef PLUS
+#define V (*(volatile Voices *)0x200159B8)
+_Static_assert(sizeof(Meter) <= 0x28 && sizeof(Voices) <= 0x48, "the sending task's stack is at 0x20015A00");
+#else
 #define V (*(volatile Voices *)0x20015980)
+#endif
 
 /* Once per round of the control task, after Korg's own questions */
 void voices_ask(void)
@@ -214,6 +223,11 @@ static void voices_show(void)
     } else
         text(p, "--");                                         /* not all have been asked since the last look */
     p = text(late, "LATE ");
+#ifdef PLUS
+    if (V.shown_silent && !V.shown_late)
+        text(p, "--");                                         /* the count comes with the answers */
+    else
+#endif
     number(p, V.shown_late);
     popup(12, load, late, 0);
 }

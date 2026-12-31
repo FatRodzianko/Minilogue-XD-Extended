@@ -56,7 +56,7 @@ _Static_assert(offsetof(State, live) == 21 && offsetof(State, ran) == 24 && offs
 
 const Lfo LFO_OFF = {1, NORMAL, PITCH, 0, 0, 0, 680, 512};     /* Korg's defaults for LFO1 */
 #ifdef PLUS
-_Static_assert(offsetof(State, second) == 184 && offsetof(State, hold) == 187 && offsetof(State, pending1) == 188 && offsetof(State, aim) == 329 && sizeof(State) <= 0x1C0, "see h_lfo1_end");
+_Static_assert(offsetof(State, second) == 184 && offsetof(State, hold) == 187 && offsetof(State, pending1) == 188 && offsetof(State, aim) == 329 && sizeof(State) <= 0x150, "see h_lfo1_end. The meter comes next");
 _Static_assert(M_END - 1 == 0xEB, "LAST_ID in hooks.s");
 enum { C_RANDOM = 12, C_SHAPE1, C_ROUTES };
 enum { RANDOM = 16, GLIDE = 32, REVERSE = 64 };                /* as in mod/voice/lfo.c */
@@ -935,7 +935,7 @@ u32 lfo_switch(u32 sw, u32 position)
                 lfo_set(M_TARGET, 3);
             else if (!(lfo_aims() & 1))
                 choose_aim1(1);
-            popup(13, lfo2 ? "LFO2 TO" : "LFO1 TO", lfo2 ? "LFO1 RATE" : "LFO2 RATE", (L.aim_saved & bit) != 0);
+            popup(13, lfo2 ? "LFO2 TO" : "LFO1 TO", lfo2 ? "L1 RATE" : "L2 RATE", (L.aim_saved & bit) != 0);
             return 1;
         }
         if (!lfo2) {

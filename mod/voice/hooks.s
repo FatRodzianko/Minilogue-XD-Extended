@@ -51,6 +51,7 @@
 .endm
 .endif
 
+.ifndef RAM                         @ RAM: only the control interrupt's own, for the copy in RAM (ram.c)
 @ 0x080057D0, in the start-up of the clocks. Replaces "ldr r2, =0x40023C00; movs r1, #2; str r1, [r2]".
 @ Korg leaves the caches of the flash off, so the chip waits for its own code much of the time.
 @ Bits 0-3: wait states, as Korg. 9 and 10: instruction and data cache. Prefetch (8) stays off: ST's
@@ -62,6 +63,7 @@ ENTRY h_flash
     str r1, [r2]
     movs r1, #2                     @ Korg uses it again
     b.w stock_flash
+.endif
 
 @ 0x08000880, replaces "ldrb r0, [r7, #0x10]; cbz r0". r7 = VCO, r5 = 0x20008910.
 ENTRY h_vco
@@ -323,6 +325,7 @@ ENTRY h_idle
 .endif
     b.w stock_idle
 
+.ifndef RAM
 @ Korg's two "new pitch" and "new shape" functions write the result themselves, unless an LFO
 @ is on that VCO and the interrupt will do it. LFO2 counts too.
 @ r3 = VCO, r1 = value, r0 and r2 free.
@@ -374,4 +377,5 @@ ENTRY h_audio
     mov r0, r4
     pop {r4, lr}
     b.w audio_done
+.endif
 .endif

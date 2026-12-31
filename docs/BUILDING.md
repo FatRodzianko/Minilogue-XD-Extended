@@ -43,7 +43,7 @@ On Linux or Mac:
 XD_VSB=/path/to/minilogue_xd_SYSTEM_ver0210.vsb python3 tests/run_all.py
 ```
 
-All 318 tests should pass. After you change the mod, those that need the new version tested on a unit are skipped as long as its `tested` in `tools/build_mod.py` is `None`. It takes about five minutes. A few of them fail if your compiler gives a different file than the tested one.
+All 327 tests should pass. After you change the mod, those that need the new version tested on a unit are skipped as long as its `tested` in `tools/build_mod.py` is `None`. It takes about five minutes. A few of them fail if your compiler gives a different file than the tested one.
 
 The emulator doesn't cover sound, real timing, the real panel, or the transfer to the unit.
 
@@ -94,6 +94,8 @@ python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb --plus
 ```
 
 This makes version 2, which isn't finished and isn't offered by the patchers yet. It's version 1 plus a fix in Korg's own code (`mod/voice/fixes.s`), three more waves for both LFOs, and the other LFO's rate as a target for each (the parts marked `PLUS`). In it, SHIFT + LFO WAVE picks the new waves (top reverse saw, middle sample & glide, bottom sample & hold), SHIFT + LFO MODE picks the LFO, SHIFT + LFO TARGET makes the other LFO's rate the target (top LFO1's, middle LFO2's), with INT as the amount, and LFO2's menu page is on button 2. `BUILDS` in `tools/build_mod.py` lists what can be built. Version 1 must stay byte for byte the tested file, whatever is added to version 2.
+
+The current state is a test build with the load meters. If a voice had no time to answer, the right half shows `VCE FULL` and `LATE --`: the number of late blocks comes with the answers. To leave the meters out, take `'plus'` out of `METERS` in `tools/build_mod.py`.
 
 ## Changing the mod
 

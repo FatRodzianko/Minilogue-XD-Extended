@@ -296,7 +296,7 @@ class Main(unittest.TestCase):
                     x.second('LFO TARGET', p)
                 self.assertEqual((x.popups, x.packets), ([], []))
                 x.second('LFO TARGET', other)
-                self.assertEqual(x.popups, [(13, 'LFO%d TO' % lfo, 'LFO%d RATE' % (3 - lfo), 0)])
+                self.assertEqual(x.popups, [(13, 'LFO%d TO' % lfo, 'L%d RATE' % (3 - lfo), 0)])
                 x.popups.clear()
                 for p in (own, BOTTOM):
                     x.second('LFO TARGET', p)

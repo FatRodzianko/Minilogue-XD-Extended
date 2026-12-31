@@ -133,6 +133,32 @@ Version 2 also gives both LFOs three more waves: reverse saw, sample & glide and
 - Only the voices know then when that LFO's cycle ends, so the main chip sends no restarts for it, except for a note with key sync and the start of the arpeggiator.
 - Without such a target the output is the same bit for bit as without this feature. **[run]**
 
+**The control interrupt runs from RAM.** It runs 81,000 times a second, and the sound engine pushes it out of the chip's 1 KB code cache again and again, so it kept waiting for the flash. At start-up, `mod/voice/ram.c` puts a copy of it into unused RAM.
+
+| Address | |
+|---|---|
+| `0x080058f6` | Start-up, just before the timers start: makes the copy and switches over |
+| `0x2000de00` | Table of vectors, the flash's with the control interrupt's changed |
+| `0x2000dfa0` to `0x2000ead7` | Korg's routine, copied from the chip's own flash, and our hooks, linked for this place |
+| `0x0801fc60` | In the flash: our part of it, and the list of what goes where |
+
+- ST's manual (RM0368, 2.3.1) says that code in RAM is only fast if the RAM is also shown at address 0. So the code runs at `0x0000dfa0`, and the table of vectors is read from the flash's or the copy's own address, never from 0.
+- Korg's code reads a low address in one case: a note before any engine has been chosen. It then finds 0, which means silence. **[run]**
+- Both copies give the same output and leave the same RAM, bit for bit. **[run]**
+
+**A part of the VPM engine runs from RAM too.** Its loop for one sample, with the functions that look up a wave, is longer than the code cache, so nearly every line of it was read from the flash again each time. With the second half of the loop and those functions in RAM, the first half fits the cache.
+
+| Address | |
+|---|---|
+| `0x08006a34` | The loop goes on in the copy at `0x2000eae4`, which comes back to `0x0800673a` |
+| `0x2000be24`, `0x2000be40`, `0x2000be5c`, `0x2000be9c` | The engine's pointers to the wave functions lead to the copy |
+
+- The whole loop in RAM would cost time instead: most of its instructions are 32 bits long, and its data is in the same RAM.
+- Every sample is the same as from the flash. **[run]** The longest audio block falls by 4 to 5 % of the time available in the emulator, and from 84 to 76 % on a unit, on factory program 29. **[unit]**
+- With sample and glide on both LFOs and LFO2 on SHAPE, the unit showed 90 to 91 %, and 94 % at most. **[unit]**
+- The emulator's normal timing shows about 11 % too little for the voice chips. The control interrupt's part was measured on a unit: 84 % instead of 87 % on factory program 29. **[unit]**
+- The stack has 4.3 KB left and used at most 552 bytes. **[emulator]**
+
 ### Main chip, only in version 2
 
 | Address | Change |

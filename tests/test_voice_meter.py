@@ -56,7 +56,7 @@ class Voice(Chip):
         self.taken = taken
         self.clock(self.now)
         self.write(DMA_FLAGS, [0x10 if late else 0])
-        self.call(struct.unpack('<I', self.read(0x7C, 4))[0] & ~1)
+        self.call(self.vector(0x7C))
 
     def ask(self):
         self.bytes = b''
@@ -170,7 +170,7 @@ class VoiceSide(unittest.TestCase):
 
 class Main(Two):
     """The main chip with a voice link that works, up to the serial port's queues."""
-    arriving, turns = b'', None
+    arriving, turns, meter, voices = b'', None, 0x20015940, VOICES
 
     def __init__(self, image=MAIN):
         super().__init__(image)
@@ -232,13 +232,13 @@ class Main(Two):
     def receive_now(self, d, asked=True):
         """One whole answer, where the receiving task hands it over"""
         if asked:                                                       # as if this voice's turn had come
-            self.write(VOICES + 4, [d[0] & 3, 1])
+            self.write(self.voices + 4, [d[0] & 3, 1])
         self.write(PORT + 0x500, d)
         self.call(0x08029F88, 0, PORT + 0x500)
 
     def look(self, knob=KNOB_RIGHT, wait=True):
         if wait:
-            self.write(0x20015940 + 20, struct.pack('<I', self.u32(0x20015940 + 20) + 2000))
+            self.write(self.meter + 20, struct.pack('<I', self.u32(self.meter + 20) + 2000))
         self.popups.clear()
         self.knob('EG INT', knob, 1)
         return self.popups[-1][1:3]

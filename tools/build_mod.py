@@ -27,7 +27,7 @@ sys.path[:0] = [os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'tests')]
 from common import STOCK_SHA256, stock  # noqa: E402
 import patching  # noqa: E402
 import xdfw  # noqa: E402
-from patching import BASE, CODE_END, V_CODE  # noqa: E402
+from patching import BASE, CODE_END, V_CODE, V_END  # noqa: E402
 
 CODE = 0x0807CAC0
 TX_TASK = 0x20015A00                                # to 0x20015CFF. The mod's variables are at 0x20015800 to 0x200159FF
@@ -37,7 +37,9 @@ TX_TASK = 0x20015A00                                # to 0x20015CFF. The mod's v
 BUILDS = {
     'basic': dict(version=(2, 19), voice=(1, 6), tested='27fbabc63180638387ed888ab1c1a6076461129db396f12a5deae16aa53338a0'),
     'meter': dict(version=(2, 18), voice=(1, 5), tested='27a31a4eecc1e27eba941530d94be0bfdf32482eedb85e4b1dc3d7f1489e405b'),
-    'plus': dict(version=(2, 24), voice=(1, 10), tested='e32242bf7aea20f5d33654bf4e612dd2943e7c3f3f53b07016c51da41f6276fc')}
+    # Passed on 2026-12-30. A test build with the load meters. 2.24 with voice 1.10 is the last one without them.
+    'plus': dict(version=(2, 26), voice=(1, 12), tested='7fbd2435cd37e9331a704c325ea2fd1688084c07b205741c41a973269cf6d980')}
+METERS = ('meter', 'plus')                          # kinds with the load meters. For a release, take 'plus' out.
 TESTED = {k: b['tested'] for k, b in BUILDS.items()}
 V_LENGTHS, V_COMMANDS = 0x0800D646, 0x0800D748      # packet lengths and handlers by command number
 V_NEW = ((0x06, 7, 'lfo_rate'), (0x07, 10, 'lfo_amounts'), (0x08, 4, 'lfo_wave'),
@@ -51,6 +53,16 @@ LABELS = dict(korg_tick=0x0802AA74, korg_wait=0x080091B2, korg_clock=0x0802AB7C,
               korg_start=0x0802AD30, korg_note=0x08026E9C)
 METER_LABELS, V_METER_LABELS = dict(korg_asked=0x0804E87A), dict(stock_audio=0x08001364)
 V_PLUS_LABELS = dict(stock_attack=0x08006F28, stock_lfo1_wave=0x08000AFC)
+# Version 2: the control interrupt's copy in the voice chip's RAM, see mod/voice/ram.c. Its table of vectors needs a
+# multiple of 512. Korg's routine and the constants it reads keep their distance, and our hooks fit in between.
+R_VECTORS, R_TICK = 0x2000DE00, 0x2000DFA0
+TICK, TICK_END, POOL, POOL_END, VECTORS = 0x080007E0, 0x08000C3C, 0x080012F8, 0x08001318, 0x194
+# The part of the VPM engine that runs from RAM: the second half of its loop, with the constants it reads, and the
+# functions that look up a wave, which go into a part of the copy that nothing reaches. The pointers to them.
+R_ENGINE = 0x2000EAE4
+ENGINE, ENGINE_END, LOOP, LOOP_BACK = 0x08006A34, 0x08006E14, 0x0800673A, 0x08006BBE
+WAVES, WAVES_END, WAVES_AT = 0x080055BE, 0x0800568C, 0x08006C56
+WAVE_POINTERS = ((0x2000BE24, 0x080055BE), (0x2000BE40, 0x0800561E), (0x2000BE5C, 0x0800561E), (0x2000BE9C, 0x080055BE))
 V_NEW_PLUS = ((0x0C, 7, 'lfo_random'), (0x0D, 4, 'lfo1_shape'), (0x0E, 6, 'lfo_routes'))
 # PROGRAM EDIT pages with three stock entries, and what they get: names and numbers
 PAGES = ((0x0806F7EC, (('EG Type', 0xE0), ('EG Sustain', 0xE1), ('EG Release', 0xE2))),
@@ -84,15 +96,17 @@ def run(*a):
     return r.stdout
 
 
-def compile_mod(src=os.path.join(ROOT, 'mod'), files=('hooks.s', 'eg.c', 'lfo2.c'), base=CODE, labels=LABELS, kind='basic'):
-    """Returns (bytes at base, {name: address})."""
-    meter = kind == 'meter'
+def compile_mod(src=os.path.join(ROOT, 'mod'), files=('hooks.s', 'eg.c', 'lfo2.c'), base=CODE, labels=LABELS, kind='basic', data=(), extra=()):
+    """Returns (bytes at base, {name: address}). data: labels of data, extra: more for the compiler"""
+    meter = kind in METERS and not extra
     with tempfile.TemporaryDirectory() as t:
         elf, out = os.path.join(t, 'mod.elf'), os.path.join(t, 'mod.bin')
         ld = os.path.join(t, 'mod.ld')
         with open(ld, 'w') as f:
             for n, a in labels.items():
                 f.write('%s = 0x%08X;\n' % (n, a | 1))
+            for n, a in dict(data).items():
+                f.write('%s = 0x%08X;\n' % (n, a))
             f.write('SECTIONS { . = 0x%08X; .text : { *(.text*) *(.rodata*) }\n'
                     '.data : { *(.data*) *(.bss*) *(COMMON) }\n'
                     'ASSERT(SIZEOF(.data) == 0, "variables must use the State struct")\n'
@@ -101,7 +115,7 @@ def compile_mod(src=os.path.join(ROOT, 'mod'), files=('hooks.s', 'eg.c', 'lfo2.c
             '-ffreestanding', '-fno-builtin', '-fno-tree-loop-distribute-patterns', '-nostdlib',
             '-Wall', '-Wextra', '-Werror', '-Wl,--no-warn-rwx-segments', '-Wl,-e,0', '-T', ld, '-o', elf,
             '-I', src, *(('-DMETER', '-Wa,--defsym,METER=1') if meter else ()),
-            *(('-DPLUS', '-Wa,--defsym,PLUS=1') if kind == 'plus' else ()),
+            *(('-DPLUS', '-Wa,--defsym,PLUS=1') if kind == 'plus' else ()), *extra,
             *(os.path.join(src, n) for n in files + (('meter.c',) if meter else ())))
         run(tool('arm-none-eabi-objcopy'), '-O', 'binary', elf, out)
         syms = {n: int(a, 16) for a, _, n in
@@ -119,6 +133,14 @@ def branch(at, to, link=False):
     j1, j2 = (d >> 23 & 1) ^ s ^ 1, (d >> 22 & 1) ^ s ^ 1
     return struct.pack('<HH', 0xF000 | s << 10 | d >> 12 & 0x3FF,
                        (0xD000 if link else 0x9000) | j1 << 13 | j2 << 11 | d >> 1 & 0x7FF)
+
+
+def branch_if_not_equal(at, to):
+    d = to - (at + 4)
+    if not -(1 << 20) <= d < 1 << 20:
+        raise BuildError('branch too far')
+    return struct.pack('<HH', 0xF040 | (d >> 20 & 1) << 10 | d >> 12 & 0x3F,
+                       0x8000 | (d >> 18 & 1) << 13 | (d >> 19 & 1) << 11 | d >> 1 & 0x7FF)
 
 
 METER_PATCHES = (
@@ -183,9 +205,51 @@ def patches(code, syms):
 
 
 def compile_voice(src=os.path.join(ROOT, 'mod'), kind='basic'):
-    more = {'meter': V_METER_LABELS, 'plus': V_PLUS_LABELS}.get(kind, {})
-    return compile_mod(os.path.join(src, 'voice'), ('hooks.s', 'lfo.c') + (('fixes.s',) if kind == 'plus' else ()),
-                       V_CODE, {**V_LABELS, **more}, kind)
+    more = {**(V_METER_LABELS if kind in METERS else {}), **(V_PLUS_LABELS if kind == 'plus' else {})}
+    d, files = os.path.join(src, 'voice'), ('hooks.s', 'lfo.c')
+    if kind != 'plus':
+        return compile_mod(d, files, V_CODE, {**V_LABELS, **more}, kind)
+    size = len(ram_part(src, 0))
+    at = V_END - (size + 15 & ~15)
+    code, syms = compile_mod(d, files + ('fixes.s', 'ram.c'), V_CODE, {**V_LABELS, **more}, kind,
+                             dict(ram_pieces=at, ram_vectors=R_VECTORS - 0x20000000, ram_engine=R_ENGINE - 0x20000000))
+    syms['ram part'] = (at, ram_part(src, at))
+    return code, syms
+
+
+def ram_part(src, at):
+    """What ram.c needs in the flash at this address: its list of pieces, our hooks for the RAM, and what is
+    different there from Korg's own bytes. Code in RAM runs at 0x0000xxxx, but is written at 0x2000xxxx."""
+    to = lambda a: a - TICK + R_TICK
+    labels = {n: to(a) - 0x20000000 if TICK <= a < TICK_END else a for n, a in {**V_LABELS, **V_PLUS_LABELS}.items()}
+    hooks = to(TICK_END) + 15 & ~15
+    code, syms = compile_mod(os.path.join(src, 'voice'), ('hooks.s',), hooks - 0x20000000, labels, 'plus',
+                             extra=('-Wa,--defsym,RAM=1',))
+    if hooks + len(code) > to(POOL):
+        raise BuildError('the hooks for the RAM are too long')
+    own = [(hooks, code + bytes(-len(code) % 4))]
+    for a, name in TICK_HOOKS:
+        own.append((to(a), branch(to(a) - 0x20000000, syms[name])))
+    own.append((R_VECTORS + 0xA4, struct.pack('<I', to(0x080007E4) - 0x20000000 | 1)))
+    pieces = [(R_VECTORS, BASE, VECTORS), (to(TICK), TICK, TICK_END - TICK), (to(POOL), POOL, POOL_END - POOL)]
+    # The engine. Its loop goes back to the flash by way of "ldr.w pc" at the end of the copy.
+    to = lambda a: a - ENGINE + R_ENGINE
+    back = to(ENGINE_END)
+    pieces += [(R_ENGINE, ENGINE, ENGINE_END - ENGINE), (to(WAVES_AT), WAVES, WAVES_END - WAVES)]
+    own.append((R_ENGINE, bytes.fromhex(ENGINE_HAD)))
+    own.append((to(LOOP_BACK), branch_if_not_equal(to(LOOP_BACK), back)))
+    own.append((back, struct.pack('<HHI', 0xF8DF, 0xF000, LOOP | 1)))
+    own += [(p, struct.pack('<I', to(WAVES_AT) - 0x20000000 + f - WAVES | 1)) for p, f in WAVE_POINTERS]
+    data, start = b'', at + 12 * (len(pieces) + len(own) + 1)
+    for a, d in own:
+        pieces.append((a, start + len(data), len(d)))
+        data += d
+    return b''.join(struct.pack('<3I', a, b, n // 2) for a, b, n in pieces) + bytes(12) + data
+
+
+ENGINE_HAD = 'd4f8b011'                             # Korg's instruction where h_engine takes over
+# The places in Korg's control interrupt that lead to ours
+TICK_HOOKS = ((0x08000880, 'h_vco'), (0x08000C04, 'h_idle'), (0x08000AC2, 'h_lfo1'), (0x08000B12, 'h_lfo1_out'))
 
 
 def voice_patches(code, syms, kind='basic'):
@@ -213,15 +277,19 @@ def voice_patches(code, syms, kind='basic'):
         p.append((V_COMMANDS + 4 * 0x38, struct.pack('<I', 0x08002343), struct.pack('<I', syms['lfo1_rate'] | 1)))
         p.append((0x0800593C, bytes.fromhex('fbf71aff'), branch(0x0800593C, syms['lfo_rates'], 1)))
         p.append((0x08006F24, bytes.fromhex('67ee807a'), branch(0x08006F24, syms['h_attack'])))
+        p.append((ENGINE, bytes.fromhex(ENGINE_HAD), branch(ENGINE, syms['h_engine'])))
         p.append((0x08000AC2, bytes.fromhex('d21824bf'), branch(0x08000AC2, syms['h_lfo1'])))
         p.append((0x08000B12, bytes.fromhex('ec6aa868'), branch(0x08000B12, syms['h_lfo1_out'])))
+        p.append((0x080058F6, bytes.fromhex('fbf7fbff'), branch(0x080058F6, syms['ram_start'], 1)))
+        at, part = syms['ram part']
+        p.append((at, b'\xFF' * len(part), part))
     p.append((0x080001FC, b'\1\2', bytes(BUILDS[kind]['voice'])))
     p.append((V_CODE, b'\xFF' * len(code), code))
     return p
 
 
 def build(vsb, src=os.path.join(ROOT, 'mod'), kind='basic'):
-    plist = patches(*compile_mod(src, labels={**LABELS, **(METER_LABELS if kind == 'meter' else {})}, kind=kind))
+    plist = patches(*compile_mod(src, labels={**LABELS, **(METER_LABELS if kind in METERS else {})}, kind=kind))
     vlist = voice_patches(*compile_voice(src, kind), kind)
     new = patching.make(vsb, plist, vlist, BUILDS[kind]['version'])
     boot = [xdfw.split(d)[1][:xdfw.BOOT_END] for d in (vsb, new)]

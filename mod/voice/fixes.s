@@ -27,3 +27,13 @@ h_attack:
     str.w r1, [r4, #0x21C]
     vstr s15, [r4, #0x218]
 1:  b.w stock_attack
+
+@ 0x08006A34, in the VPM engine's loop for one sample: goes on in the copy in RAM (ram.c), which comes back at
+@ the start of the loop or ends the function. It's too far for a branch, and no register is free.
+    .balign 16, 0xFF
+    .global h_engine
+    .thumb_func
+h_engine:
+    ldr.w pc, 1f
+    .balign 4
+1:  .word ram_engine + 1

@@ -503,8 +503,7 @@ class Load(unittest.TestCase):
         total, line = 24, None
         for n, at in enumerate(trace):
             if (image, at) not in self.cost:
-                o = at - 0x08000000
-                i = next(self.md.disasm(image[o:o + 4], at))
+                i = next(self.md.disasm(self.chip.read(at, 4), at))
                 m, size = i.mnemonic, i.size
                 c = 1
                 if m.startswith(('pop', 'push', 'ldm', 'stm')):
@@ -540,7 +539,8 @@ class Load(unittest.TestCase):
                     lfo2(c, *one_target(rng, s[1]))
                 c.note(rng.randint(5000, 38000)), c.tick(rng.randint(0, 9))
                 for _ in range(8):
-                    t = c.count(0x080007E4)
+                    self.chip = c
+                    t = c.count(c.interrupt)
                     n.append(len(t)), cy.append(self.cycles(image, t))
         return max(n), sum(n) / len(n), max(cy), sum(cy) / len(cy)
 

@@ -82,8 +82,9 @@ del L.Same.test_loading_restarts                                # has a class of
 
 class StockBehavior(V1.StockBehavior):
     def test_controls(self):
+        meter = ('SHIFT+EG INT',) if 'plus' in build_mod.METERS else ()              # a test build shows its load there
         for k, v in self.want['controls'].items():
-            if not k.startswith(('SHIFT+EG TARGET', 'SHIFT+EG ATTACK', 'SHIFT+EG DECAY', 'SHIFT+LFO WAVE', 'SHIFT+LFO MODE',
+            if not k.startswith(meter + ('SHIFT+EG TARGET', 'SHIFT+EG ATTACK', 'SHIFT+EG DECAY', 'SHIFT+LFO WAVE', 'SHIFT+LFO MODE',
                                     'SHIFT+LFO TARGET', 'SHIFT+LFO RATE')):
                 self.assertEqual(self.got['controls'][k], v, k)
 
