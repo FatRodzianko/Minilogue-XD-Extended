@@ -21,7 +21,7 @@ def jobs():
         cls = None
         with open(f) as src:
             for line in src:
-                m = re.match(r'class (\w+)\((?:unittest|test_main|V1|Case\))', line)
+                m = re.match(r'class (\w+)\((?:unittest|test_main|V1|InPlace|Case\))', line)
                 if m:
                     cls = m.group(1)
                     split = any(n in f for n in ('test_tools', 'test_timing', 'test_patch'))
@@ -55,7 +55,7 @@ with os.fdopen(fd, 'wb') as f:
     pickle.dump(build_mod.build(stock()), f)
 os.environ['XD_MOD_BUILT'] = built
 todo = sorted(jobs(), key=lambda j: 'timing' not in j[0] and j[1] not in ('Baseline', 'Storage', 'ModStorage', 'StockBehavior', 'Envelope',
-                                                     'Popups', 'Menu', 'Saving', 'Same'))
+                                                     'Popups', 'Menu', 'Saving', 'Same', 'SameAsLfo1'))
 with ThreadPoolExecutor(4) as pool:                  # leaves the computer usable
     results = list(pool.map(run, todo))
 os.remove(built)

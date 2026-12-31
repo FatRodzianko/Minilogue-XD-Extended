@@ -1,4 +1,4 @@
-"""Version 2: the other LFO's rate as a target."""
+"""Version 2: another LFO's rate as a target. Here LFO1 and LFO2, and with LFO3 in test_lfo3.py."""
 import json
 import os
 import random
@@ -15,12 +15,12 @@ from voicechip import OUT, PHASE, RATE  # noqa: E402
 with open(os.path.join(V2.common.ROOT, 'tests', 'screens.json')) as _f:
     PICTURES = json.load(_f).get('routes')
 P_INT, P_TARGET, INT2, TARGET2 = 0x39, 0x3A, 0xE7, 0xE5            # menu numbers, LFO1 and LFO2
-CUTOFF, SHAPE, PITCH, OTHER = range(4)                          # OTHER: the other LFO's rate
+CUTOFF, SHAPE, PITCH, OTHER, THIRD = range(5)                   # OTHER: the other LFO's rate, THIRD: LFO3's
 FULL = 511
 
 
-def packet(on1, on2):
-    return b7(on1 + 512, 2) + b7(on2 + 512, 2)
+def packet(on1, on2):          # LFO2 on LFO1, LFO1 on LFO2, and nothing for LFO3
+    return b7(on2 + 512 | 1 << 10, 2) + b7(on1 + 512, 2) + b7(512, 2)
 
 
 def korg_rate(knob):
@@ -220,17 +220,18 @@ class Voice(unittest.TestCase):
         c = self.chip()
         c.cmd(0x0E, packet(100, -100))
         before = c.read(0x2000DC00, 0x60)
-        for d in (b7(0, 2) + b7(512, 2), b7(512, 2) + b7(1024, 2), b7(16383, 2) * 2):
+        off = b7(512, 2)
+        for d in (b7(0, 2) + off * 2, off + b7(1024, 2) + off, b7(3 << 10 | 700, 2) + off * 2, b7(16383, 2) * 3):
             c.cmd(0x0E, d)
             self.assertEqual(c.read(0x2000DC00, 0x60), before)
 
     def test_nothing_else_is_touched(self):
         c = self.chip()
-        c.write(0x2000DC54, b'\xA5' * 0xAC)
+        c.write(0x2000DC5C, b'\xA5' * 0x64)
         c.cmd(0x0E, packet(FULL, FULL))
         for _ in range(20):
             self.turn(c, 5)
-        self.assertEqual(c.read(0x2000DC54, 0xAC), b'\xA5' * 0xAC)
+        self.assertEqual(c.read(0x2000DC5C, 0x64), b'\xA5' * 0x64)
 
 
 class Main(unittest.TestCase):
@@ -264,7 +265,9 @@ class Main(unittest.TestCase):
                 pitch = q[0] | q[1] << 7 | q[2] << 14
                 self.voices[d[1]] = (pitch - (pitch >> 20 << 21), (q[3] | q[4] << 7) - 0x1000, (q[5] | q[6] << 7) - 0x1000)
             elif d[1] == 0x0E:
-                self.voices[d[1]] = (d[4] | d[5] << 7) - 512, (d[2] | d[3] << 7) - 512
+                v = [d[i] | d[i + 1] << 7 for i in (2, 4, 6)]
+                assert v[2] == 512 and v[0] >> 10 in (0, 1) and v[1] >> 10 == 0
+                self.voices[d[1]] = tuple((q & 1023) - 512 for q in v[:2])
         self.x.packets.clear()
         return self.voices.get(0x39), self.voices.get(7, (0, 0, 0)), self.voices.get(0x0E, (0, 0))
 
@@ -282,7 +285,7 @@ class Main(unittest.TestCase):
         return out[0], out[1], tuple(to)
 
     def test_switch(self):
-        """SHIFT + LFO TARGET at the other LFO's position. Its own and the bottom do nothing."""
+        """SHIFT + LFO TARGET at the other LFO's position. Its own does nothing."""
         x = self.x
         for lfo, own, other in ((1, TOP, MIDDLE), (2, MIDDLE, TOP)):
             for normal in (PITCH, SHAPE, CUTOFF):
@@ -292,14 +295,12 @@ class Main(unittest.TestCase):
                 x.popups.clear()
                 x.packets.clear()
                 before = x.lfo1(), x.lfo2()
-                for p in (own, BOTTOM):
-                    x.second('LFO TARGET', p)
+                x.second('LFO TARGET', own)
                 self.assertEqual((x.popups, x.packets), ([], []))
                 x.second('LFO TARGET', other)
                 self.assertEqual(x.popups, [(13, 'LFO%d TO' % lfo, 'L%d RATE' % (3 - lfo), 0)])
                 x.popups.clear()
-                for p in (own, BOTTOM):
-                    x.second('LFO TARGET', p)
+                x.second('LFO TARGET', own)
                 self.assertEqual((x.popups, self.aims()[lfo - 1]), ([], 1))
                 self.assertEqual((x.lfo1(), x.lfo2()), before)  # the normal target is kept for older versions
 
@@ -307,6 +308,7 @@ class Main(unittest.TestCase):
         """As it would be saved"""
         self.assertEqual(self.x.write_program(7), 1)
         b = self.bits(self.x.read_slot(7))
+        assert b[23] in (0, 2, 4, 6)
         return b[23] >> 1 & 1, b[23] >> 2 & 1
 
     @staticmethod
@@ -357,11 +359,11 @@ class Main(unittest.TestCase):
                     self.assertEqual(len(x.popups), 1)
 
     def test_menu(self):
-        """LFO2's Target has it as a fourth value. LFO1 has no such entry, as in stock."""
+        """LFO2's Target has it as a fourth value, and LFO3's rate as the fifth. LFO1 has no such entry, as in stock."""
         x = self.x
         self.set(TARGET2, OTHER)
         self.assertEqual((self.get(TARGET2), self.aims()), (3, (0, 1)))
-        for v in (4, 255, 0x7FFF, 0xFFFFFFFF):
+        for v in (5, 255, 0x7FFF, 0xFFFFFFFF):
             self.set(TARGET2, v)
             self.assertEqual(self.get(TARGET2), 3)
         self.set(TARGET2, SHAPE)
@@ -457,7 +459,7 @@ class Main(unittest.TestCase):
         self.hear()
         for p in (TOP, MIDDLE, BOTTOM):
             x.switch('LFO TARGET', p)
-            x.second('LFO TARGET', p)
+            x.second('LFO TARGET', p)                           # LFO3's too
         self.assertEqual((self.aims()[0], self.hear()[2][0]), (1, x.lfo1()[4] - 512))
         x.stub(0x0802071C, lambda e: 0)
         x.switch('LFO TARGET', TOP), x.switch('LFO TARGET', BOTTOM)
@@ -600,7 +602,7 @@ class Main(unittest.TestCase):
         self.assertEqual(x.lfo1(), stock.lfo1())
         self.assertEqual(self.aims(), (1, 1))
         for byte in range(256):
-            if byte & ~6:
+            if byte >> 6 or byte & 3 == 1 or byte >> 2 & 3 == 2 or byte >> 4 & 3 == 3:
                 x.load(with_bits(PROGRAM(5), self.block(byte, s)))
                 self.assertEqual((self.hear()[2], x.lfo2()), ((0, 0), s))
 

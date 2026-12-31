@@ -37,8 +37,8 @@ TX_TASK = 0x20015A00                                # to 0x20015CFF. The mod's v
 BUILDS = {
     'basic': dict(version=(2, 19), voice=(1, 6), tested='27fbabc63180638387ed888ab1c1a6076461129db396f12a5deae16aa53338a0'),
     'meter': dict(version=(2, 18), voice=(1, 5), tested='27a31a4eecc1e27eba941530d94be0bfdf32482eedb85e4b1dc3d7f1489e405b'),
-    # Passed on 2026-12-30. A test build with the load meters. 2.24 with voice 1.10 is the last one without them.
-    'plus': dict(version=(2, 26), voice=(1, 12), tested='7fbd2435cd37e9331a704c325ea2fd1688084c07b205741c41a973269cf6d980')}
+    # 2.26 with voice 1.12 passed on 2026-12-30. This one has LFO3 too. Both are test builds with the load meters.
+    'plus': dict(version=(2, 27), voice=(1, 13), tested='086762dfa69d0d2c6b311e31e4f063a112bc1960db20b693cd37b381323b2ba2')}
 METERS = ('meter', 'plus')                          # kinds with the load meters. For a release, take 'plus' out.
 TESTED = {k: b['tested'] for k, b in BUILDS.items()}
 V_LENGTHS, V_COMMANDS = 0x0800D646, 0x0800D748      # packet lengths and handlers by command number
@@ -63,15 +63,17 @@ R_ENGINE = 0x2000EAE4
 ENGINE, ENGINE_END, LOOP, LOOP_BACK = 0x08006A34, 0x08006E14, 0x0800673A, 0x08006BBE
 WAVES, WAVES_END, WAVES_AT = 0x080055BE, 0x0800568C, 0x08006C56
 WAVE_POINTERS = ((0x2000BE24, 0x080055BE), (0x2000BE40, 0x0800561E), (0x2000BE5C, 0x0800561E), (0x2000BE9C, 0x080055BE))
-V_NEW_PLUS = ((0x0C, 7, 'lfo_random'), (0x0D, 4, 'lfo1_shape'), (0x0E, 6, 'lfo_routes'))
+V_NEW_PLUS = ((0x0C, 7, 'lfo_random'), (0x0D, 4, 'lfo1_shape'), (0x0E, 8, 'lfo_routes'))
 # PROGRAM EDIT pages with three stock entries, and what they get: names and numbers
 PAGES = ((0x0806F7EC, (('EG Type', 0xE0), ('EG Sustain', 0xE1), ('EG Release', 0xE2))),
          (0x0806F778, (('LFO2 Wave', 0xE3), ('LFO2 Mode', 0xE4), ('LFO2 Target', 0xE5), ('LFO2 Rate', 0xE6),
                        ('LFO2 Int', 0xE7), ('LFO2 Target Osc', 0xE8), ('LFO2 Key Sync', 0xE9),
                        ('LFO2 Voice Sync', 0xEA))))
-# Version 2: LFO2 has a page of its own, step 2, which stock leaves empty (address, its title, entries)
+# Version 2: LFO2 and LFO3 have pages of their own, steps 2 and 3, which stock leaves empty (address, entries, title).
+# Their entries have the same numbers, see lfo_of_page in mod/lfos.c.
 PLUS_PAGES = (PAGES[0], (0x0806F778, (('LFO1 Wave', 0xEB),)),
-              (0x0806F534, PAGES[1][1], 'LFO2'))
+              (0x0806F534, PAGES[1][1], 'LFO2'),
+              (0x0806F5A8, tuple((n.replace('LFO2', 'LFO3'), i) for n, i in PAGES[1][1]), 'LFO3'))
 
 
 class BuildError(Exception):
@@ -96,9 +98,10 @@ def run(*a):
     return r.stdout
 
 
-def compile_mod(src=os.path.join(ROOT, 'mod'), files=('hooks.s', 'eg.c', 'lfo2.c'), base=CODE, labels=LABELS, kind='basic', data=(), extra=()):
-    """Returns (bytes at base, {name: address}). data: labels of data, extra: more for the compiler"""
-    meter = kind in METERS and not extra
+def compile_mod(src=os.path.join(ROOT, 'mod'), files=None, base=CODE, labels=LABELS, kind='basic', data=()):
+    """Returns (bytes at base, {name: address}). data: labels of data"""
+    files = files or ('hooks.s', 'eg.c', 'lfos.c' if kind == 'plus' else 'lfo2.c')
+    meter = kind in METERS and files != ('tick.s',)
     with tempfile.TemporaryDirectory() as t:
         elf, out = os.path.join(t, 'mod.elf'), os.path.join(t, 'mod.bin')
         ld = os.path.join(t, 'mod.ld')
@@ -115,7 +118,7 @@ def compile_mod(src=os.path.join(ROOT, 'mod'), files=('hooks.s', 'eg.c', 'lfo2.c
             '-ffreestanding', '-fno-builtin', '-fno-tree-loop-distribute-patterns', '-nostdlib',
             '-Wall', '-Wextra', '-Werror', '-Wl,--no-warn-rwx-segments', '-Wl,-e,0', '-T', ld, '-o', elf,
             '-I', src, *(('-DMETER', '-Wa,--defsym,METER=1') if meter else ()),
-            *(('-DPLUS', '-Wa,--defsym,PLUS=1') if kind == 'plus' else ()), *extra,
+            *(('-DPLUS', '-Wa,--defsym,PLUS=1') if kind == 'plus' else ()),
             *(os.path.join(src, n) for n in files + (('meter.c',) if meter else ())))
         run(tool('arm-none-eabi-objcopy'), '-O', 'binary', elf, out)
         syms = {n: int(a, 16) for a, _, n in
@@ -211,7 +214,7 @@ def compile_voice(src=os.path.join(ROOT, 'mod'), kind='basic'):
         return compile_mod(d, files, V_CODE, {**V_LABELS, **more}, kind)
     size = len(ram_part(src, 0))
     at = V_END - (size + 15 & ~15)
-    code, syms = compile_mod(d, files + ('fixes.s', 'ram.c'), V_CODE, {**V_LABELS, **more}, kind,
+    code, syms = compile_mod(d, ('hooks2.s', 'lfos.c', 'fixes.s', 'ram.c'), V_CODE, {**V_LABELS, **more}, kind,
                              dict(ram_pieces=at, ram_vectors=R_VECTORS - 0x20000000, ram_engine=R_ENGINE - 0x20000000))
     syms['ram part'] = (at, ram_part(src, at))
     return code, syms
@@ -223,12 +226,11 @@ def ram_part(src, at):
     to = lambda a: a - TICK + R_TICK
     labels = {n: to(a) - 0x20000000 if TICK <= a < TICK_END else a for n, a in {**V_LABELS, **V_PLUS_LABELS}.items()}
     hooks = to(TICK_END) + 15 & ~15
-    code, syms = compile_mod(os.path.join(src, 'voice'), ('hooks.s',), hooks - 0x20000000, labels, 'plus',
-                             extra=('-Wa,--defsym,RAM=1',))
+    code, syms = compile_mod(os.path.join(src, 'voice'), ('tick.s',), hooks - 0x20000000, labels, 'plus')
     if hooks + len(code) > to(POOL):
         raise BuildError('the hooks for the RAM are too long')
     own = [(hooks, code + bytes(-len(code) % 4))]
-    for a, name in TICK_HOOKS:
+    for a, _, name in TICK_HOOKS:
         own.append((to(a), branch(to(a) - 0x20000000, syms[name])))
     own.append((R_VECTORS + 0xA4, struct.pack('<I', to(0x080007E4) - 0x20000000 | 1)))
     pieces = [(R_VECTORS, BASE, VECTORS), (to(TICK), TICK, TICK_END - TICK), (to(POOL), POOL, POOL_END - POOL)]
@@ -249,22 +251,22 @@ def ram_part(src, at):
 
 ENGINE_HAD = 'd4f8b011'                             # Korg's instruction where h_engine takes over
 # The places in Korg's control interrupt that lead to ours
-TICK_HOOKS = ((0x08000880, 'h_vco'), (0x08000C04, 'h_idle'), (0x08000AC2, 'h_lfo1'), (0x08000B12, 'h_lfo1_out'))
+TICK_HOOKS = ((0x08000880, '387c00b3', 'h_vco'), (0x08000C04, '07f16005', 'h_idle'), (0x08000AC2, 'd21824bf', 'h_lfo1'),
+              (0x08000B12, 'ec6aa868', 'h_lfo1_out'))
 
 
 def voice_patches(code, syms, kind='basic'):
     """(address, stock bytes, new bytes)"""
     p = [(at, bytes.fromhex(old), branch(at, syms[name], link)) for at, old, name, link in (
-        (0x08000880, '387c00b3', 'h_vco', 0),
         (0x080057D0, '204a0221', 'h_flash', 0),
-        (0x08000C04, '07f16005', 'h_idle', 0),
         (0x08000E3E, '187c18b1', 'h_set_pitch', 0),
         (0x08000EAE, '587c18b1', 'h_set_shape', 0),
         (0x08000F06, '022806d2', 'lfo_row', 0),
         (0x08002746, 'b4f88c30', 'h_note', 1),
-        (0x0800344C, 'b4f88c30', 'h_note', 1))]
-    if kind != 'plus':
-        p.append((0x08000B54, bytes.fromhex('07f19005'), branch(0x08000B54, syms['h_lfo'])))
+        (0x0800344C, 'b4f88c30', 'h_note', 1)) + (() if kind == 'plus' else (   # version 2: in the RAM's copy, see ram_part
+        (0x08000880, '387c00b3', 'h_vco', 0),
+        (0x08000C04, '07f16005', 'h_idle', 0),
+        (0x08000B54, '07f19005', 'h_lfo', 0)))]
     meter = 'h_audio' in syms
     for n, size, name in V_NEW + (((0x0B, 2, 'load_ask'),) if meter else ()) + (V_NEW_PLUS if kind == 'plus' else ()):
         p.append((V_LENGTHS + 2 * n, bytes(2), struct.pack('<H', size)))
@@ -278,8 +280,6 @@ def voice_patches(code, syms, kind='basic'):
         p.append((0x0800593C, bytes.fromhex('fbf71aff'), branch(0x0800593C, syms['lfo_rates'], 1)))
         p.append((0x08006F24, bytes.fromhex('67ee807a'), branch(0x08006F24, syms['h_attack'])))
         p.append((ENGINE, bytes.fromhex(ENGINE_HAD), branch(ENGINE, syms['h_engine'])))
-        p.append((0x08000AC2, bytes.fromhex('d21824bf'), branch(0x08000AC2, syms['h_lfo1'])))
-        p.append((0x08000B12, bytes.fromhex('ec6aa868'), branch(0x08000B12, syms['h_lfo1_out'])))
         p.append((0x080058F6, bytes.fromhex('fbf7fbff'), branch(0x080058F6, syms['ram_start'], 1)))
         at, part = syms['ram part']
         p.append((at, b'\xFF' * len(part), part))

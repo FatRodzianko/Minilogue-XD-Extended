@@ -11,7 +11,7 @@
   "file": "minilogue_xd_SYSTEM_ver0219.vsb",
   "sha256": "27fbabc63180638387ed888ab1c1a6076461129db396f12a5deae16aa53338a0"
  },
- "source_sha256": "2acd895289cb6522e9d9a8eada4eb74928b61a7724393bd7edcc9d5c6101b7d0",
+ "source_sha256": "f30312d69d642a15392678e01ed39395358a2b2cd4dc3648c5a564ffeb724cc2",
  "compiler": "15.2.1",
  "main": [
   {
@@ -157,19 +157,9 @@
  ],
  "voice": [
   {
-   "at": "08000880",
-   "old": "387c00b3",
-   "new": "1ef03ebb"
-  },
-  {
    "at": "080057d0",
    "old": "204a0221",
    "new": "19f086bb"
-  },
-  {
-   "at": "08000c04",
-   "old": "07f16005",
-   "new": "1ef03cba"
   },
   {
    "at": "08000e3e",
@@ -195,6 +185,16 @@
    "at": "0800344c",
    "old": "b4f88c30",
    "new": "1bf048fe"
+  },
+  {
+   "at": "08000880",
+   "old": "387c00b3",
+   "new": "1ef03ebb"
+  },
+  {
+   "at": "08000c04",
+   "old": "07f16005",
+   "new": "1ef03cba"
   },
   {
    "at": "08000b54",

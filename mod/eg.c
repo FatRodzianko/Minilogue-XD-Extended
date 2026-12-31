@@ -25,16 +25,18 @@ typedef struct {
    stock never uses. Together that's 48 bytes. All zero: a program without our settings.
    Later settings go into the unused bytes, so 0 there must always mean "as stock". */
 enum { STEPS = 64, BLOCK = 48, MARK = 0xE6, VERSION = 1 };
-enum { B_MARK, B_VERSION, B_TYPE, B_RELEASE_SET, B_SUSTAIN, B_RELEASE = 6, B_LFO = 8, B_SECONDS = 22, B_AIMS, B_CRC = 46 };
+enum { B_MARK, B_VERSION, B_TYPE, B_RELEASE_SET, B_SUSTAIN, B_RELEASE = 6, B_LFO = 8, B_LFO3 = 15, B_SECONDS = 22, B_AIMS, B_CRC = 46 };
 /* B_LFO: 1 if LFO2 is used, wave | mode << 2 | target << 4, rate (2), depth (2),
-   osc | key sync << 2 | voice sync << 3. LFO3 would take the next 7.
+   osc | key sync << 2 | voice sync << 3. B_LFO3, version 2: the same for LFO3.
    B_SECONDS, version 2: see lfo_seconds. Version 1 plays the wave these belong to instead.
-   B_AIMS, version 2: whose rate LFO1 (bits 0-1) and LFO2 (2-3) move: 1 LFO1, 2 LFO2, 0 none. */
+   B_AIMS, version 2: see lfo_aims. */
 
 #ifdef PLUS
 #define MORE(x) , x
+enum { LFOS = 2 };                                             /* LFO2, LFO3 */
 #else
 #define MORE(x)
+enum { LFOS = 1 };
 #endif
 
 static const char *const TYPE[] = {"AR", "ADSR", "ASR"};
@@ -53,17 +55,56 @@ static u32 crc(const u8 *b)
     return c;
 }
 
+#ifdef PLUS
+static u32 unpack_lfo(const u8 *f, Lfo *to)                    /* returns 0 for bad ones */
+{
+    Lfo n;
+    if (!f[0])
+        return 1;
+    n.wave = f[1] & 3;
+    n.mode = f[1] >> 2 & 3;
+    n.target = f[1] >> 4;
+    n.rate = f[2] | f[3] << 8;
+    n.depth = f[4] | f[5] << 8;
+    n.osc = f[6] & 3;
+    n.keysync = f[6] >> 2 & 1;
+    n.voicesync = f[6] >> 3;
+    if (f[0] > 1 || n.wave > 2 || n.mode > 2 || n.target > 2 || n.rate > TOP || n.depth > TOP || !n.depth || n.voicesync > 1)
+        return 0;
+    *to = n;
+    return 1;
+}
+
+static void pack_lfo(u8 *f, const Lfo *l)
+{
+    f[0] = 1;
+    f[1] = l->wave | l->mode << 2 | l->target << 4;
+    f[2] = l->rate;
+    f[3] = l->rate >> 8;
+    f[4] = l->depth;
+    f[5] = l->depth >> 8;
+    f[6] = l->osc | l->keysync << 2 | l->voicesync << 3;
+}
+#endif
+
 /* Reads a sequence's settings. Returns 0 and leaves the defaults if it holds none, or bad ones. */
 static u32 unpack(const u8 *seq, Eg *e, Lfo *l MORE(More *m))
 {
-    u8 b[BLOCK], *f = b + B_LFO;
+    u8 b[BLOCK];
+#ifdef PLUS
+    Lfo n[2];
+#else
+    u8 *f = b + B_LFO;
     Lfo n;
+#endif
     u32 i, bits = 0;
     e->type = e->release_set = 0;
     e->sustain = e->release = 0;
-    *l = n = LFO_OFF;
 #ifdef PLUS
+    l[0] = l[1] = n[0] = n[1] = LFO_OFF;
     m->seconds = m->aims = 0;
+#else
+    *l = n = LFO_OFF;
 #endif
     if (seq[0] != 'S' || (seq[1] != 'Q' && (seq[1] != 'E' || seq[2] != 'Q' || seq[3] != 'D')))
         return 0;                                              /* the two marks stock takes */
@@ -80,6 +121,12 @@ static u32 unpack(const u8 *seq, Eg *e, Lfo *l MORE(More *m))
         return 0;
     if (b[B_TYPE] > ASR || b[B_RELEASE_SET] > 1 || (b[B_TYPE] == ADSR && !b[B_RELEASE_SET]) || b[B_SUSTAIN + 1] > 3 || b[B_RELEASE + 1] > 3)
         return 0;
+#ifdef PLUS
+    if (!unpack_lfo(b + B_LFO, n) || !unpack_lfo(b + B_LFO3, n + 1))
+        return 0;
+    l[0] = n[0];
+    l[1] = n[1];
+#else
     if (f[0]) {
         n.wave = f[1] & 3;
         n.mode = f[1] >> 2 & 3;
@@ -93,15 +140,16 @@ static u32 unpack(const u8 *seq, Eg *e, Lfo *l MORE(More *m))
             return 0;
         *l = n;
     }
+#endif
     e->type = b[B_TYPE];
     e->release_set = b[B_RELEASE_SET];
     e->sustain = b[B_SUSTAIN] | b[B_SUSTAIN + 1] << 8;
     e->release = b[B_RELEASE] | b[B_RELEASE + 1] << 8;
 #ifdef PLUS
-    m->seconds = b[B_SECONDS] & 3;
-    i = b[B_AIMS];                                             /* the LFO it goes to, bits 0-1 for LFO1, 2-3 for LFO2 */
-    if (!(i & ~6u))                                            /* only to the other one, and nothing from a later version */
-        m->aims = i >> 1;
+    m->seconds = b[B_SECONDS] & 7;
+    i = b[B_AIMS];
+    if (i < 64 && (i & 3) != 1 && (i >> 2 & 3) != 2 && i >> 4 != 3)    /* never its own, and nothing from a later version */
+        m->aims = i;
 #endif
     return 1;
 }
@@ -109,16 +157,22 @@ static u32 unpack(const u8 *seq, Eg *e, Lfo *l MORE(More *m))
 /* Puts the settings into a copy of the edited sequence. With nothing set the copy stays as stock's. */
 void mod_pack(u8 *seq)
 {
-    u8 b[BLOCK], *f = b + B_LFO;
-    u32 i, lfo;
+    u8 b[BLOCK];
+    u32 i;
     Eg e = S.eg;
-    Lfo l;
-    lfo_get(&l);
-    lfo = !lfo_same(&l, &LFO_OFF);
+    Lfo l[LFOS];
 #ifdef PLUS
-    lfo |= lfo_seconds() >> 1;
-    if (!e.type && !e.release_set && !e.sustain && !lfo && !lfo_seconds() && !lfo_aims())
+    u32 used = 0;                                              /* bit per LFO */
+    lfo_get(l);
+    for (i = 0; i < LFOS; i++)
+        if (!lfo_same(l + i, &LFO_OFF) || lfo_seconds() >> (i + 1) & 1)
+            used |= 1u << i;
+    if (!e.type && !e.release_set && !e.sustain && !used && !lfo_seconds() && !lfo_aims())
 #else
+    u8 *f = b + B_LFO;
+    u32 lfo;
+    lfo_get(l);
+    lfo = !lfo_same(l, &LFO_OFF);
     if (!e.type && !e.release_set && !e.sustain && !lfo)
 #endif
         return;
@@ -132,18 +186,22 @@ void mod_pack(u8 *seq)
     b[B_SUSTAIN + 1] = e.sustain >> 8;
     b[B_RELEASE] = e.release;
     b[B_RELEASE + 1] = e.release >> 8;
+#ifdef PLUS
+    for (i = 0; i < LFOS; i++)
+        if (used >> i & 1)
+            pack_lfo(b + B_LFO + i * (B_LFO3 - B_LFO), l + i);
+    b[B_SECONDS] = lfo_seconds();
+    b[B_AIMS] = lfo_aims();
+#else
     if (lfo) {
         f[0] = 1;
-        f[1] = l.wave | l.mode << 2 | l.target << 4;
-        f[2] = l.rate;
-        f[3] = l.rate >> 8;
-        f[4] = l.depth;
-        f[5] = l.depth >> 8;
-        f[6] = l.osc | l.keysync << 2 | l.voicesync << 3;
+        f[1] = l->wave | l->mode << 2 | l->target << 4;
+        f[2] = l->rate;
+        f[3] = l->rate >> 8;
+        f[4] = l->depth;
+        f[5] = l->depth >> 8;
+        f[6] = l->osc | l->keysync << 2 | l->voicesync << 3;
     }
-#ifdef PLUS
-    b[B_SECONDS] = lfo_seconds();
-    b[B_AIMS] = lfo_aims() << 1;                               /* LFO1 to 2: 2, LFO2 to 1: 4 */
 #endif
     i = crc(b);
     b[B_CRC] = i;
@@ -168,12 +226,12 @@ void mod_pack_write(u8 *seq)
 void mod_clean(u8 *seq)
 {
     Eg e;
-    Lfo l;
+    Lfo l[LFOS];
     u32 i;
 #ifdef PLUS
     More more;
 #endif
-    if (unpack(seq, &e, &l MORE(&more)))
+    if (unpack(seq, &e, l MORE(&more)))
         for (i = 0; i < STEPS; i++)
             seq[step_at(i)] &= 3;
 }
@@ -337,7 +395,7 @@ u32 mod_decay_to_release(u32 a, u32 v) { return S.eg.type == ADSR ? 1 : send_rel
 void mod_load(const u8 *prog, const u8 *seq)
 {
     Eg e;
-    Lfo l;
+    Lfo l[LFOS];
 #ifdef PLUS
     More more;
 #endif
@@ -346,11 +404,11 @@ void mod_load(const u8 *prog, const u8 *seq)
         lfo_load(0);
         return;
     }
-    unpack(program_valid(prog) ? seq ? seq : prog + 0xA0 : (const u8 *)"", &e, &l MORE(&more));
+    unpack(program_valid(prog) ? seq ? seq : prog + 0xA0 : (const u8 *)"", &e, l MORE(&more));
 #ifdef PLUS
     lfo_load_more(&more);
 #endif
-    lfo_load(&l);
+    lfo_load(l);
     S.eg = S.saved = e;
     if (S.sent_sustain)                                        /* always send it again, as stock does its own */
         S.sent_sustain = UNKNOWN;
@@ -362,10 +420,15 @@ void mod_load(const u8 *prog, const u8 *seq)
 u32 mod_popup_setting(u32 id) { return S.force_popup ? 2 : get_setting(id); }
 
 /* Menu: value, highest value, change, text */
+#ifdef PLUS
+#define PAGE_LFO lfo_of_page(),
+#else
+#define PAGE_LFO
+#endif
 u32 mod_get(u32 id)
 {
     if (id >= M_WAVE && id < M_END)
-        return lfo_value(id);
+        return lfo_value(PAGE_LFO id);
     return id == M_TYPE ? S.eg.type : id == M_SUSTAIN ? S.eg.sustain : id == M_RELEASE ? release_value() : 0;
 }
 
@@ -374,7 +437,7 @@ u32 mod_max(u32 id)
     if (id <= 0x85)
         return PARAM_MAX(id);
     if (id >= M_WAVE && id < M_END)
-        return lfo_max(id);
+        return lfo_max(PAGE_LFO id);
     return id == M_TYPE ? ASR : id == M_SUSTAIN || id == M_RELEASE ? TOP : 0;
 }
 
@@ -389,7 +452,7 @@ void mod_set(u32 id, u32 v)
         S.last[1] = UNKNOWN;
         set_release(v);
     } else
-        lfo_set(id, v);
+        lfo_set(PAGE_LFO id, v);
 }
 
 u32 mod_text(u32 id, u32 v, char *to)
@@ -401,7 +464,7 @@ u32 mod_text(u32 id, u32 v, char *to)
         return 1;
     }
     if (id >= M_WAVE && id < M_END) {
-        lfo_text(id, v, to);
+        lfo_text(PAGE_LFO id, v, to);
         return 1;
     }
     if (id != M_SUSTAIN && id != M_RELEASE)

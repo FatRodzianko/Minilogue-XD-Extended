@@ -112,7 +112,7 @@ class OldSaving(V1.Saving):
             return [p for p in got if p[1][1] != 0x0E]
         self.x.load = without
         super().test_what_loading_sends()
-        self.assertEqual(own[-5:], [[], [bytes([0, 4, 0, 4])], [bytes([0, 4, 0, 4])], [bytes([0, 4, 0, 4])], []])
+        self.assertEqual(own[-5:], [[], [bytes([0, 4] * 3)], [bytes([0, 4] * 3)], [bytes([0, 4] * 3)], []])
 
 
 class Room(V1.Room):
@@ -136,7 +136,19 @@ class OldTiming(V1.Timing):
 
 
 class Commands(V1.Commands):
-    pass
+    def test_bad_ones_do_nothing(self):
+        """As in version 1, but LFO 1 is there now"""
+        c = Chip(PLUS_VOICE)
+        W.lfo2(c, 1234, amounts(100), TRI, 63)
+        a = c.everything()[0], c.read(0x2000DC00, 0x60)
+        for n in (2, 3, 127):
+            for command, d in ((6, rate(99)), (7, amounts(1, 2, 3)), (8, [0]), (9, [0]), (10, [])):
+                c.cmd(command, [n, *d]) if (command, n) != (10, 2) else None
+        for n in (0, 1):
+            c.cmd(8, [n, 3]), c.cmd(8, [n, 11])
+        b = c.everything()[0], c.read(0x2000DC00, 0x60)
+        self.assertEqual(a[1], b[1])
+        self.assertEqual(a[0][W.VCO - 0x20000000:0x8A10], b[0][W.VCO - 0x20000000:0x8A10])
 
 
 class Envelope(V1.Envelope):
@@ -360,10 +372,10 @@ class Voice(unittest.TestCase):
     def test_wrong_packets(self):
         c = Chip(PLUS_VOICE)
         c.note()
-        for d in ((0x0C, [1, 1, 2, 3, 4]), (0x0C, [3, 1, 2, 3, 4]), (0x0D, [0, 64]), (0x0D, [1, 32])):
-            before = c.read(0x2000DC00, 0x40), c.read(LFO1, 0x30)
+        for d in ((0x0C, [3, 1, 2, 3, 4]), (0x0C, [127, 1, 2, 3, 4]), (0x0D, [0, 64]), (0x0D, [1, 32])):
+            before = c.read(0x2000DC00, 0x60), c.read(LFO1, 0x30)
             c.cmd(*d)
-            self.assertEqual((c.read(0x2000DC00, 0x40), c.read(LFO1, 0x30)), before)
+            self.assertEqual((c.read(0x2000DC00, 0x60), c.read(LFO1, 0x30)), before)
 
 
 class Follower:
@@ -430,9 +442,6 @@ class Main(unittest.TestCase):
             x.switch('LFO WAVE', BOTTOM)                        # the plain wave of the same position
             self.assertEqual(self.state()[lfo - 1], SQR)
             self.assertEqual(len(x.popups), 1)
-        x.popups.clear()
-        x.second('LFO MODE', BOTTOM)                            # LFO3, one day
-        self.assertEqual(x.popups, [])
 
     def test_mode_without_shift_is_the_mode(self):
         x = self.x
@@ -773,7 +782,7 @@ class Main(unittest.TestCase):
         waves = ['SQR', 'TRI', 'SAW', 'Sample & Hold', 'Sample & Glide', 'Reverse Saw']
         off, number, signs = ['Off', 'On'], [str(v) for v in range(1024)], ['%+d' % v if v else '0' for v in range(-511, 512)]
         pages = {1: ('LFO2', (('LFO2 Wave', waves), ('LFO2 Mode', ['1-Shot', 'Normal', 'BPM']),
-                              ('LFO2 Target', ['Cutoff', 'Shape', 'Pitch', 'LFO1 Rate']), ('LFO2 Rate', number), ('LFO2 Int', signs),
+                              ('LFO2 Target', ['Cutoff', 'Shape', 'Pitch', 'LFO1 Rate', 'LFO3 Rate']), ('LFO2 Rate', number), ('LFO2 Int', signs),
                               ('LFO2 Target Osc', ['All', 'VCO1+2', 'VCO2', 'Multi']), ('LFO2 Key Sync', off),
                               ('LFO2 Voice Sync', off))),
                  6: ('LFO', (('LFO Target Osc', ['All', 'VCO1+2', 'VCO2', 'Multi']), ('LFO Key Sync', off),
@@ -849,11 +858,14 @@ class Main(unittest.TestCase):
         """Nothing else in the mod's RAM is touched."""
         x = self.x
         x.write(L.LFO + 0x150, b'\xA5' * 0x70)
+        x.write(0x20015E50, b'\xA5' * 0x1B0)
         self.choose(1, SH), self.choose(2, SH)
+        x.second('LFO MODE', BOTTOM), x.second('LFO WAVE', BOTTOM), x.knob('LFO INT', T.raw(900)), x.second('LFO TARGET', TOP)
         x.write(L.L1 + 0x1C, [4])
         for _ in range(50):
             x.note(0, 15), x.tick()
         self.assertEqual(x.read(L.LFO + 0x150, 0x70), b'\xA5' * 0x70)
+        self.assertEqual(x.read(0x20015E50, 0x1B0), b'\xA5' * 0x1B0)
 
 
 if __name__ == '__main__':

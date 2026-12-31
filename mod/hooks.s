@@ -131,9 +131,9 @@ ENTRY h_record
 @ Was a call to 0x0802AA04. r6 = 0x2000BE64
 ENTRY h_lfo1_end
     ldr r0, =0x20015840
-    ldrb.w r1, [r0, #329]               @ aim: LFO2 moves LFO1's rate. Then the end of a cycle here means nothing,
-    lsls r1, r1, #30
-    bpl 2f
+    ldrb.w r1, [r0, #329]               @ moved: another LFO moves LFO1's rate. Then the end of a cycle here means nothing,
+    lsls r1, r1, #31
+    beq 2f
     ldr r4, [r6, #0x64]                 @ and only a note or the arpeggiator starts it over
     cbz r4, 3f
 2:  ldrb.w r1, [r0, #184]               @ second
@@ -243,7 +243,11 @@ ENTRY h_text
 @ Comes 31,250 times a second, so while nothing is due it only counts. korg_tick uses r0-r3 anyway.
 ENTRY h_tick
     ldr r1, =0x20015840
+.ifdef PLUS
+    ldrb r0, [r1, #23]                  @ any: LFO2 or LFO3 is live
+.else
     ldrb r0, [r1, #21]                  @ live
+.endif
     cbz r0, 1f
     ldrd r2, r3, [r1, #24]              @ ran, due
     adds r2, #1

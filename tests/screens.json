@@ -68,5 +68,26 @@
   "popup 1": "7e28430e9748cdd3",
   "popup 2": "368ffaf426f3be50",
   "menu 2 3": "26bd3bb958abcf4d"
+ },
+ "lfo3": {
+  "edit": "c18292b299184330",
+  "wave": "3261b4f2f98709b6",
+  "wave 2": "151ddd664011c914",
+  "mode": "cd9888e6bd04b149",
+  "target": "fe1b7c93abb0ae14",
+  "to 1": "2fe2496a1d614c9a",
+  "to 2": "83ed47551458d093",
+  "int": "0aaabcdedcb78bd2",
+  "rate": "94836ff0635dc1ed",
+  "1 to 3": "5d1cbb1bffeaef69",
+  "2 to 3": "2f053a56de37b53a",
+  "menu 1": "2236fbacc520e01d",
+  "menu 2": "b61606464e4daf23",
+  "menu 3": "6f41f21310c02d6a",
+  "menu 4": "f271e1c5a0ad90bb",
+  "menu 5": "55db1207f3190215",
+  "menu 6": "caa3f467de9d6897",
+  "menu 7": "47d4108e4e156a92",
+  "menu 8": "b71046e2478f691a"
  }
 }

@@ -1,4 +1,5 @@
-/* Shared by eg.c and lfo2.c: Korg's functions and data, and what the two files use from each other. */
+/* Shared by eg.c and the LFOs' file (lfo2.c, or lfos.c in version 2): Korg's functions and data, and what the
+   files use from each other. PLUS: version 2. */
 #ifndef MOD_H
 #define MOD_H
 #include <stdint.h>
@@ -39,13 +40,14 @@ typedef uint32_t u32;
 #define MENU_MAX     (*(volatile u16 *)0x20010FCC)             /* highest value of the open entry */
 #define KNOB_MODE    (*(volatile u8 *)0x20010E12)              /* 0 Jump, 1 Catch, 2 Scale */
 #define KNOB_LAST    ((volatile u16 *)0x20010CF0)              /* by parameter, for Catch and Scale */
+#define MENU_PAGE    (*(volatile u8 *)0x2001100C)              /* PROGRAM EDIT: step button - 1 */
 #define PARAM_MAX(i) (*(volatile u16 *)(0x200002CA + (i) * 32))
 #define UNKNOWN 0xFFFF                                         /* knob position not seen yet */
 #define CAUGHT  0xFFFE
 
 enum { TOP = 1023 };
 
-/* Menu numbers unused by stock. The order of the LFO2 ones is that of the menu. */
+/* Menu numbers unused by stock. The order of the LFO2 ones is that of the menu. LFO3 has the same ones. */
 enum { M_TYPE = 0xE0, M_SUSTAIN, M_RELEASE,
        M_WAVE, M_MODE, M_TARGET, M_RATE, M_DEPTH, M_OSC, M_KEYSYNC, M_VOICESYNC,
 #ifdef PLUS
@@ -66,26 +68,33 @@ u32 mark(u32 v, u32 saved);
 /* meter.c, for the test build only */
 void meter_knob(u32 v);
 
-/* lfo2.c */
+/* lfo2.c, lfos.c */
 extern const Lfo LFO_OFF;
 u32 lfo_same(const volatile Lfo *a, const volatile Lfo *b);
 void lfo_get(Lfo *to);
 void lfo_written(void);
-void lfo_load(const Lfo *l);                                   /* 0: Load Panel */
+void lfo_load(const Lfo *l);                                   /* 0: Load Panel. Version 2: here and in lfo_get two, LFO2 and LFO3 */
 #ifdef PLUS
 /* Version 2's waves are the second ones of the three switch positions: sample & hold for square, sample & glide
-   for triangle, reverse saw for saw. Bit 0: LFO1 has the second one, bit 1: LFO2. Its wave stays the first. */
+   for triangle, reverse saw for saw. A bit for each LFO that has the second one, LFO1 at bit 0. Its wave stays
+   the first. */
 u32 lfo_seconds(void);
-/* A target can also be the other LFO's rate. The normal one is kept, but not used then.
-   Bit 0: LFO1 moves LFO2's rate, bit 1: LFO2 moves LFO1's. */
+/* A target can also be another LFO's rate. The normal one is kept, but not used then. For each LFO two bits, LFO1
+   at bit 0: the number of the LFO whose rate it moves, 0 for none. */
 typedef struct { u8 seconds, aims; } More;
 u32 lfo_aims(void);
 void lfo_load_more(const More *m);                             /* before lfo_load */
-#endif
-u32 lfo_knob(u32 param, u32 v);
-u32 lfo_switch(u32 sw, u32 position);
+u32 lfo_of_page(void);                                         /* the LFO (0 to 2) that the open menu page sets */
+u32 lfo_value(u32 lfo, u32 id);
+u32 lfo_max(u32 lfo, u32 id);
+void lfo_set(u32 lfo, u32 id, u32 v);
+void lfo_text(u32 lfo, u32 id, u32 v, char *to);
+#else
 u32 lfo_value(u32 id);
 u32 lfo_max(u32 id);
 void lfo_set(u32 id, u32 v);
 void lfo_text(u32 id, u32 v, char *to);
+#endif
+u32 lfo_knob(u32 param, u32 v);
+u32 lfo_switch(u32 sw, u32 position);
 #endif

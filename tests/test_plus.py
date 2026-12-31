@@ -36,7 +36,7 @@ class Files(unittest.TestCase):
 
     def test_version_1_has_none_of_it(self):
         mine = {at for at, _, _ in PLIST + VLIST}
-        for at in (0x0802A7C8, 0x0802A996, 0x0802AAE4, 0x08023DEA, 0x08000AC2, HOOK):
+        for at in (0x0802A7C8, 0x0802A996, 0x0802AAE4, 0x08023DEA, HOOK):
             self.assertIn(at, mine)
             self.assertNotIn(at, {a for a, _, _ in T.PLIST + T.VLIST})
 
@@ -46,7 +46,7 @@ class Files(unittest.TestCase):
 
     def test_versions(self):
         s = xdfw.check(VSB)
-        self.assertEqual((s['version'], s['voice version'], s['panel version']), ('2.26', '1.12', '1.02'))
+        self.assertEqual((s['version'], s['voice version'], s['panel version']), ('2.27', '1.13', '1.02'))
 
 
 class Vpm(Chip):
@@ -272,17 +272,23 @@ class Ram(unittest.TestCase):
             c.cmd(*d)
         c.note(rng.randint(3000, 38000))
 
-    def test_same_as_the_flash(self):
-        """All of Korg's RAM, ours, every output and the registers, after every interrupt"""
-        rng = random.Random(11)
+    def test_flash_is_korgs(self):
+        """The hooks are only in the copy. The routine in the flash never runs."""
+        a, b = 0x7E4, 0xC3C
+        self.assertEqual(PLUS[a:b], STOCK[a:b])
+
+    def test_same_as_version_1(self):
+        """Version 1's runs from the flash. With LFO3 off and no new wave: all of Korg's RAM, every output and the
+        registers, after every interrupt"""
+        rng, own = random.Random(11), {0x8910 - 0x64}           # LFO3's flag, in a gap of Korg's records
         for k in range(24):
             state = rng.getstate()
-            a, b = Chip(PLUS), Chip(PLUS)
-            a.write(0xE000ED08, struct.pack('<I', IN_FLASH))
+            a, b = Chip(BASIC), Chip(PLUS)
             self.assertEqual(a.interrupt, TICK)
             for c in (a, b):
                 rng.setstate(state)
-                self.settings(rng, c, k & 3, (0, 1, 2, 16, 48)[k % 5])
+                c.cmd(0x50, [k & 1, 0, 0])
+                self.settings(rng, c, k % 3, k // 3 % 3)
             for step in range(120):
                 if step == 90:
                     a.off(), b.off()
@@ -290,8 +296,9 @@ class Ram(unittest.TestCase):
                 if step % 5 == 0:
                     a.loop(), b.loop()
                 self.assertEqual(a.out(), b.out())
-                self.assertEqual(a.read(0x2000DC00, 0x54), b.read(0x2000DC00, 0x54))
-            self.assertEqual(a.everything(), b.everything())
+            x, y = a.everything(), b.everything()
+            self.assertEqual(x[1], y[1])
+            self.assertEqual([hex(i) for i in range(len(x[0])) if x[0][i] != y[0][i] and i not in own], [])
 
     def test_start(self):
         """The sound's interrupt runs already. The table of vectors is never looked for where it isn't."""
