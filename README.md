@@ -11,7 +11,7 @@ An unofficial mod of Korg's minilogue xd firmware 2.10. There are two versions:
 | **An LFO can move another LFO's rate** | | Yes |
 | **A fix of a fault in Korg's firmware:** the short noise at the first notes of some multi engine VPM sounds after power-on | | Yes |
 
-**Choose 3.00** if you want to stay as close to stock as possible, and **4.00** if you want all of it. You can change from one to the other later.
+**Choose 3.00** if you want to stay as close to stock as possible, and **4.00** if you want all of it. You can change from one to the other later. [What 3.00 changes in the stock firmware](docs/HOW-IT-WORKS.md#what-300-changes-in-short) has a short overview.
 
 Everything has SHIFT shortcuts or menu entries, and is saved with your programs. Programs that don't use it load as before.
 

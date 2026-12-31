@@ -9,6 +9,24 @@ How sure each finding is:
 - **[unit]**: seen or measured on the test module.
 - **[guess]**: inferred.
 
+## What 3.00 changes, in short
+
+Almost all of Korg's code stays as it is. The mod's own code sits in unused space, and Korg's code is changed only where it has to lead there.
+
+| Part | What changes |
+|---|---|
+| **Envelope** | Korg's voice code can already do sustain and a separate release, but stock never uses them. 3.00 adds the controls and sends those values. |
+| **LFO2** | New code in each voice, running right after LFO1. LFO1's own code stays Korg's. |
+| **Panel and menus** | New SHIFT shortcuts, popups and PROGRAM EDIT entries |
+| **Saving** | The new settings go into bits of a program that stock ignores. |
+| **Speed of the voice chips** | Their flash caches are switched on. Korg leaves them off. |
+
+**Why the caches are on:** the voice chips read their code from flash memory, which is slower than the processor. A cache keeps recently used code and data close by, so the chip waits less. On stock, the heaviest sounds leave little time, and LFO2 would need more than that: in 2.16, notes could keep playing after you let go. With the caches on, a voice chip has more time left than on stock, even with LFO2 running ([figures](#speed)).
+
+**What that means for the sound:** Korg's code does the same work, only sooner. A few very short smoothing times depend on how fast the chip gets around, so on heavy sounds they get shorter, for example from about 1.4 to 0.5 ms. This is the one thing that differs from stock even if you don't use the new features.
+
+The rest of this page has the details, and what version 4.00 adds.
+
 ## The chips
 
 | Chip | Job |
