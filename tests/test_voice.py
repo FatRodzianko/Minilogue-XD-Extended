@@ -81,7 +81,7 @@ class Files(unittest.TestCase):
 
     def test_versions(self):
         s = xdfw.check(VSB)
-        self.assertEqual((s['version'], s['voice version'], s['panel version']), ('2.19', '1.06', '1.02'))
+        self.assertEqual((s['version'], s['voice version'], s['panel version']), ('3.00', '1.06', '1.02'))
 
 
 class Identity(unittest.TestCase):

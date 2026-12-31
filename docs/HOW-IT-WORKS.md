@@ -56,7 +56,7 @@ The main chip keeps LFO2's settings, sends them, and does the restarts for tempo
 
 ### Main chip
 
-The mod's code is 5,691 bytes at `0x0807cac0`, in a gap of 12.6 KB. Its data is at `0x20015800` (envelope) and `0x20015840` (LFO2), in RAM that stock clears at start-up and doesn't use.
+The mod's code is 5,564 bytes in version 1 and 10,432 in version 2, at `0x0807cac0`, in a gap of 12.6 KB. Its data is at `0x20015800` (envelope) and `0x20015840` (LFO2), in RAM that stock clears at start-up and doesn't use.
 
 | Address | Change |
 |---|---|
@@ -81,7 +81,7 @@ The menu entries use numbers `0xe0` to `0xea`. Korg's parameter table isn't exte
 
 `0x080280f0` and `0x08028128` give the sending task a stack of 768 bytes at `0x20015a00`. Its own had 400, and LFO2's restarts came within 32 bytes of the end. **[run]**
 
-The load meters add `0x0801291a`, `0x0801297a`, `0x080125aa`, `0x0802a318` and `0x08029fa0`. They're only in the test build.
+The load meters add `0x0801291a`, `0x0801297a`, `0x080125aa`, `0x0802a318` and `0x08029fa0`. They're only in the test builds.
 
 ### Voice chip
 
@@ -97,7 +97,7 @@ The code is at `0x0801eee0`. The main loop's part of the data is at `0x2000dc00`
 | `0x08000f06` | Shape curve |
 | `0x08002746`, `0x0800344c` | Restart at a new note |
 | Command tables | Five new commands. `0x39` and `0x4D` go through our code. |
-| `0x080001fc` | Version 1.06, or 1.05 in the test build |
+| `0x080001fc` | The voice version: 1.06 in 3.00, 1.14 in 4.00 |
 
 ### Voice chip, only in version 2
 
@@ -237,7 +237,7 @@ The timer interrupt that follows the LFO cycles runs 31,250 times a second, in t
 | Early version | 208 | 277 |
 | 2.16 | 201 | 206 |
 
-Anything added to the main chip's interrupts has to fit in what's left. Measure it with the [load meter](BUILDING.md#the-load-meter) and heavy effects.
+Anything added to the main chip's interrupts has to fit in what's left. Measure it with the [load meter](BUILDING.md#the-load-meters) and heavy effects.
 
 **The voice chip can run out of time too.** With 2.16, a heavy sound with LFO2 on may leave its main loop no time, and then notes don't end. These are figures for program 29 with four notes, from a private model of the unit at its slower setting. **[run]**
 
@@ -245,8 +245,8 @@ Anything added to the main chip's interrupts has to fit in what's left. Measure 
 |---|---|---|
 | Stock | 89 % | 35.8 % |
 | 2.16, LFO2 on pitch | 105 % | 44.8 % |
-| 2.19, LFO2 off | 74 % | 34.6 % |
-| 2.19, LFO2 on pitch | 82 % | 39.3 % |
+| 3.00, LFO2 off | 74 % | 34.6 % |
+| 3.00, LFO2 on pitch | 82 % | 39.3 % |
 
 ## How it was tested
 
@@ -258,17 +258,18 @@ Anything added to the main chip's interrupts has to fit in what's left. Measure 
 - Korg's own voice update routine sends exactly the new voice image.
 - The new screens match the approved ones, pixel for pixel.
 
-**On one module:** both updates, going back to stock, the envelope types, LFO2's targets, BPM mode, one-shot with Key Sync, saving, the librarian, a few programs with user oscillators, and heavy effects.
+**On one module:** both updates, going back to stock, the envelope types, LFO2's targets, BPM mode, one-shot with Key Sync, saving, the librarian, a few programs with user oscillators, and heavy effects. For version 2 also LFO3, the new waves, the rate targets, and all three LFOs on the heaviest sound.
 
 ## Not verified
 
 - The keyboard version. One stored byte tells the models apart, and the switches the mod uses are handled the same on both. **[read]**
 - Poly Chain
-- LFO2's Voice Sync, and LFO1 against LFO2, by ear
+- Voice Sync of LFO2 and LFO3, by ear
 - Most user oscillators and effects
 - Many hours of use
 
 ## Room for more
 
-- **LFO3:** the bottom position of SHIFT + LFO WAVE is free, the voice commands have a number for it, and 31 bytes of program storage are left. The LFO menu page is nearly full, so it would need its own page.
+- **Program storage:** bytes 24 to 45 are free, 22 in all.
+- **The voice chip's flash** is nearly full in version 2: 324 bytes are left, and 24 with the load meter.
 - **MIDI:** NRPN numbers 13-15, 26-31, 38-39 and 81-95 are free in stock.

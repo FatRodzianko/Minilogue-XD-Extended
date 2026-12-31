@@ -31,7 +31,7 @@ class Files(unittest.TestCase):
                 self.assertEqual((korg[o:o + len(old)], ours[o:o + len(new)]), (old, new), hex(at))
                 ok |= set(range(o, o + len(new)))
             if patches is PLIST:
-                ok |= {0x7FC0D, 0x7FD00, 0x7FD01}               # the version, as in version 1
+                ok |= {0x7FC0C, 0x7FC0D, 0x7FD00, 0x7FD01}               # the version, as in version 1
             self.assertEqual([hex(i) for i in range(len(korg)) if korg[i] != ours[i] and i not in ok], [])
 
     def test_version_1_has_none_of_it(self):
@@ -44,9 +44,14 @@ class Files(unittest.TestCase):
     def test_is_the_tested_file(self):
         self.assertEqual(hashlib.sha256(T.build_mod.build(T.STOCK, kind='plus')[0]).hexdigest(), T.build_mod.TESTED['plus'])
 
+    def test_with_the_meters_it_is_2_27(self):
+        """2.27 passed on a Module on 2026-12-30. The release is the same source without the load meters."""
+        self.assertEqual(hashlib.sha256(T.build_mod.build(T.STOCK, kind='plus-meter')[0]).hexdigest(), T.build_mod.TESTED['plus-meter'])
+        self.assertNotIn('plus', T.build_mod.METERS)
+
     def test_versions(self):
         s = xdfw.check(VSB)
-        self.assertEqual((s['version'], s['voice version'], s['panel version']), ('2.27', '1.13', '1.02'))
+        self.assertEqual((s['version'], s['voice version'], s['panel version']), ('4.00', '1.14', '1.02'))
 
 
 class Vpm(Chip):
@@ -436,7 +441,7 @@ class Unit(M.Main):
     meter, voices = 0x20015990, 0x200159B8
 
     def __init__(self):
-        super().__init__(xdfw.split(VSB)[1][:xdfw.MAIN])
+        super().__init__(xdfw.split(T.build_mod.build(T.STOCK, kind='plus-meter')[0])[1][:xdfw.MAIN])
 
 
 if __name__ == '__main__':

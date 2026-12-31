@@ -270,11 +270,8 @@ class Stand:
         return struct.pack('<16I', *(0 if again >> i & 1 else v for i, v in enumerate(p)))
 
     def switch(self, name, position, shift=0):
-        if shift and self.modded:
-            if name == 'LFO WAVE' and not isinstance(self, V2.Two):
-                name = 'LFO MODE'
-            if name != 'LFO WAVE' or isinstance(self, V2.Two):
-                position = SWAP.get(position, position)
+        if shift and self.modded and name != 'LFO WAVE':
+            position = SWAP.get(position, position)
         return super().switch(name, position, shift)
 
     def second(self, name, position):
@@ -366,7 +363,7 @@ class SameAsLfo1(InPlace, V1.Same):
 
 
 class Select(InPlace, L.Select):
-    test_positions = test_bottom_keeps_the_selection = None     # see test_choosing
+    test_positions = test_bottom_keeps_the_selection = test_shift_and_wave_only_sets_the_wave = None     # see test_choosing
 
 
 class Saving(InPlace, V2.OldSaving):

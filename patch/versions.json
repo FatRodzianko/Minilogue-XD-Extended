@@ -1,8 +1,14 @@
 [
  {
-  "version": "2.19",
+  "version": "3.00",
   "title": "Envelopes and LFO2",
   "about": "Adds the envelope types and the second LFO. Everything else stays as close to stock as possible.",
-  "data": "extended-2.19.json"
+  "data": "extended-3.00.json"
+ },
+ {
+  "version": "4.00",
+  "title": "Envelopes, LFO2, LFO3 and more",
+  "about": "All of 3.00, plus a third LFO, three more waves, LFOs that move another LFO's rate, and a fix of a short noise in Korg's firmware.",
+  "data": "extended-4.00.json"
  }
 ]

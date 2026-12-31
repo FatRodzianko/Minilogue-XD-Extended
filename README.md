@@ -1,19 +1,27 @@
 # Minilogue XD Extended
 
-An unofficial mod of Korg's minilogue xd firmware 2.10. It adds:
+An unofficial mod of Korg's minilogue xd firmware 2.10. There are two versions:
 
-- **More envelope types.** The second envelope (EG) can be AR, ADSR or ASR, with its own sustain and release. AR, the stock envelope, is the default.
-- **A second LFO** for each voice, with its own wave, mode, target, rate and intensity.
+| | 3.00 | 4.00 |
+|---|---|---|
+| **More envelope types.** The second envelope (EG) can be AR, ADSR or ASR, with its own sustain and release. | Yes | Yes |
+| **A second LFO** for each voice, with its own wave, mode, target, rate and intensity | Yes | Yes |
+| **A third LFO** for each voice, with the same settings | | Yes |
+| **Three more waves** for every LFO: reverse saw, sample & glide, sample & hold | | Yes |
+| **An LFO can move another LFO's rate** | | Yes |
+| **A fix of a fault in Korg's firmware:** the short noise at the first notes of some multi engine VPM sounds after power-on | | Yes |
 
-Both have SHIFT shortcuts and menu entries, and are saved with your programs. Programs that don't use them load as before.
+**Choose 3.00** if you want to stay as close to stock as possible, and **4.00** if you want all of it. You can change from one to the other later.
+
+Everything has SHIFT shortcuts or menu entries, and is saved with your programs. Programs that don't use it load as before.
 
 > **Use at your own risk.** This is an unofficial modification, not made, approved or supported by Korg. It was tested on one minilogue xd module. Flashing firmware can fail and could permanently damage your unit. Korg doesn't support modified firmware or downgrading. Korg's license agreement for the firmware restricts modifying it. Read it and decide for yourself.
 
 ## Status
 
-The current version shows as **system 2.19 with voice 1.06**. It passed its test on one desktop module on 2026-12-29.
+Both versions passed their tests on one desktop module. The unit shows **system 3.00 with voice 1.06**, or **system 4.00 with voice 1.14**.
 
-**If you have 2.16, update.** With LFO2 on, notes of heavy sounds could keep playing after you let go. 2.19 fixes that.
+**If you have 2.16, update.** With LFO2 on, notes of heavy sounds could keep playing after you let go. Both new versions fix that. SHIFT + LFO MODE now picks the LFO, no longer SHIFT + LFO WAVE.
 
 | Setup | Status |
 |---|---|
@@ -26,8 +34,8 @@ The current version shows as **system 2.19 with voice 1.06**. It passed its test
 Good to know:
 
 - **One thing works differently from stock even if you don't use the new features:** the voice chips' code runs faster, because the mod turns on the chips' flash caches. LFO2 needs that time. On heavy sounds, a few very short smoothing times get shorter, for example from about 1.4 to 0.5 ms.
-- Korg's own firmware can make a short noise at the first notes of some multi engine VPM sounds after power-on. This version leaves that as it is.
-- LFO2's Voice Sync works in the emulator, but hasn't been checked by ear.
+- **4.00 can bring the voice chips close to their limit.** On the heaviest sound tested, with all three LFOs at their fastest and strongest, they were at up to 94 % of the time available, without clicks.
+- Voice Sync of LFO2 and LFO3 works in the emulator, but hasn't been checked by ear.
 - Only a few user oscillators and effects were tried.
 - The heaviest program measured already used 98 % of the time available for effects, with or without LFO2. Heavier effects could cause clicks.
 - The mod only fits Korg's firmware 2.10.
@@ -37,18 +45,18 @@ Good to know:
 This repository contains no Korg firmware files. You patch your own copy of Korg's 2.10 file.
 
 1. Download **System Updater 2.10** from Korg's page for the [keyboard](https://www.korg.com/us/support/download/product/0/811/) or the [module](https://www.korg.com/us/support/download/product/0/819/), and extract it. The file you need from it is `minilogue_xd_SYSTEM_ver0210.vsb`.
-2. Open the **[web patcher](https://fatrodzianko.github.io/Minilogue-XD-Extended/)**, choose that file, and download the patched one. Everything happens in your browser, and nothing is uploaded.
-3. Follow [Installing](docs/INSTALL.md) with the new `minilogue_xd_SYSTEM_ver0219.vsb`. It also covers backups, going back to stock, and what to do if something goes wrong.
+2. Open the **[web patcher](https://fatrodzianko.github.io/Minilogue-XD-Extended/)**, choose that file and a version, and download the patched one. Everything happens in your browser, and nothing is uploaded.
+3. Follow [Installing](docs/INSTALL.md) with the new `minilogue_xd_SYSTEM_ver0300.vsb` or `minilogue_xd_SYSTEM_ver0400.vsb`. It also covers backups, going back to stock, and what to do if something goes wrong.
 
 The patcher accepts only Korg's unmodified 2.10 file, and only gives you a file if it's byte for byte the one that was tested. It doesn't change your file.
 
 **With Python instead:** download this repository (**Code > Download ZIP**), extract it, open a terminal in its folder, and run this with the path to your file. It needs only [Python 3](https://www.python.org/downloads/).
 
 ```
-python tools/patch.py path/to/minilogue_xd_SYSTEM_ver0210.vsb
+python tools/patch.py path/to/minilogue_xd_SYSTEM_ver0210.vsb --version 4.00
 ```
 
-If there's more than one version to choose from, the web page asks which one you want, and the Python patcher needs `--version`, for example `--version 2.19`. `--list` shows them all.
+For the other version, write `--version 3.00`. `python tools/patch.py --list` shows both.
 
 You can also [build it from source](docs/BUILDING.md).
 
@@ -61,11 +69,18 @@ Please don't share modified firmware files. They are still mostly Korg's.
 | SHIFT + EG TARGET | Envelope type: top AR, middle ADSR, bottom ASR |
 | SHIFT + EG ATTACK | Sustain (ADSR and ASR) |
 | SHIFT + EG DECAY | Release (ADSR) |
-| SHIFT + LFO WAVE | Which LFO the LFO section sets: top LFO1, middle LFO2 |
-| PROGRAM EDIT, button 7 | All LFO2 settings, after the three stock entries |
 | PROGRAM EDIT, button 8 | EG Type, EG Sustain and EG Release, after the three stock entries |
 
-More in [Controls](docs/CONTROLS.md).
+The LFOs work differently in the two versions:
+
+| Control | 3.00 | 4.00 |
+|---|---|---|
+| SHIFT + LFO WAVE | | More waves: top reverse saw, middle sample & glide, bottom sample & hold |
+| SHIFT + LFO MODE | Which LFO the LFO section sets: top LFO1, middle LFO2 | The same, and bottom LFO3 |
+| SHIFT + LFO TARGET | | Move another LFO's rate: top LFO1's, middle LFO2's, bottom LFO3's |
+| PROGRAM EDIT | Button 7: all LFO2 settings | Button 2: LFO2, button 3: LFO3, button 7: LFO1's wave |
+
+More in [Controls](docs/CONTROLS.md), with pictures of the screens. [Example usage](docs/EXAMPLES.md) has three patches to try.
 
 ## What's here
 
@@ -76,7 +91,7 @@ More in [Controls](docs/CONTROLS.md).
 | `web/` | The web page that patches in the browser |
 | `tools/` | The patcher, the build script, the update file tools and the leak check |
 | `tests/` | Tests that run Korg's own code, with and without the mod, in an emulator. They need your copy of Korg's file. |
-| `docs/` | [Installing](docs/INSTALL.md), [Controls](docs/CONTROLS.md), [How it works](docs/HOW-IT-WORKS.md), [Building](docs/BUILDING.md) |
+| `docs/` | [Installing](docs/INSTALL.md), [Controls](docs/CONTROLS.md), [Example usage](docs/EXAMPLES.md), [How it works](docs/HOW-IT-WORKS.md), [Building](docs/BUILDING.md) |
 
 ## Credits
 

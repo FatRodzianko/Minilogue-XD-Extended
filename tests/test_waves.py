@@ -52,11 +52,6 @@ def following(v):
 
 
 class Two(L.Two):
-    """As in the tests of version 1, but there SHIFT + LFO WAVE chose the LFO, and now SHIFT + LFO MODE does."""
-
-    def switch(self, name, position, shift=0):
-        return super().switch('LFO MODE' if shift and name == 'LFO WAVE' and self.modded else name, position, shift)
-
     def tick(self):
         self.at(0x0802B0FC, 0x0802B100, r5=0x2000BF14)
         if self.signals:                                        # both LFOs may have something to send
@@ -69,8 +64,7 @@ class Two(L.Two):
 
 
 class Unit(T.Unit):
-    def switch(self, name, position, shift=0):
-        return super().switch('LFO MODE' if shift and name == 'LFO WAVE' else name, position, shift)
+    pass
 
 
 L.Two, L.Unit = Two, Unit

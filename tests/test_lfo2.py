@@ -171,7 +171,7 @@ class Same(unittest.TestCase):
         b.write(LFO + 24, bytes(8))                             # nothing counted, sums due
         b.write(LFO + 36, rate + rate + rest + bytes(4) + a.read(L1 + 0x64, 4)
                 + a.read(L1 + 0x24, 64) + a.read(L1 + 0x68, 64))
-        b.switch('LFO WAVE', MIDDLE, 1)
+        b.switch('LFO MODE', MIDDLE, 1)
         for x in (a, b, c):
             x.popups.clear()
             x.bytes.clear()
@@ -333,22 +333,36 @@ class Select(unittest.TestCase):
         w = x.working()
         for p, want in ((MIDDLE, 'LFO2'), (BOTTOM, None), (MIDDLE, 'LFO2'), (TOP, 'LFO1'), (BOTTOM, None), (TOP, 'LFO1')):
             x.popups.clear()
-            self.assertEqual(x.switch('LFO WAVE', p, 1), ({}, []))
+            self.assertEqual(x.switch('LFO MODE', p, 1), ({}, []))
             self.assertEqual(x.popups, [(13, 'LFO EDIT', want, 0)] if want else [])
         self.assertEqual((x.working(), x.lfo2()), (w, OFF))
 
     def test_bottom_keeps_the_selection(self):
         x = self.x
-        x.switch('LFO WAVE', MIDDLE, 1)
-        x.switch('LFO WAVE', BOTTOM, 1)
+        x.switch('LFO MODE', MIDDLE, 1)
+        x.switch('LFO MODE', BOTTOM, 1)
         x.switch('LFO WAVE', TOP)
         self.assertEqual(x.lfo2()[0], 2)
+
+    def test_shift_and_wave_only_sets_the_wave(self):
+        """SHIFT + LFO WAVE does what LFO WAVE does, and the selection stays."""
+        x = self.x
+        for lfo in (MIDDLE, TOP):
+            x.switch('LFO MODE', lfo, 1)
+            for p in (MIDDLE, BOTTOM, TOP, BOTTOM, MIDDLE):
+                got = []
+                for shift in (0, 1):
+                    x.switch('LFO WAVE', (p + 1) % 3)
+                    x.popups.clear()
+                    got.append((x.switch('LFO WAVE', p, shift), x.popups[:], x.lfo2(), x.call(0x08046504, 0x36)))
+                self.assertEqual(got[0], got[1])
+                self.assertEqual(got[1][2][0] if lfo == MIDDLE else got[1][3], p)
 
     def test_only_the_selected_one_changes(self):
         x = self.x
         self.assertTrue(self.panel(x))                          # LFO1 at power-on
         self.assertEqual(x.lfo2(), OFF)
-        x.switch('LFO WAVE', MIDDLE, 1)
+        x.switch('LFO MODE', MIDDLE, 1)
         x.stub(0x08044D2C, lambda e: self.fail('stock was told about a change'))
         x.stub(0x08041E04, lambda e: self.fail('motion recording was told'))
         self.assertEqual(self.panel(x), {})
@@ -358,7 +372,7 @@ class Select(unittest.TestCase):
         """Loading, the init program and Load Panel select LFO1 again."""
         x = self.x
         for again in (lambda: x.load(PROGRAM(3)), x.init_program, lambda: T.Envelope.panel(self, x)):
-            x.switch('LFO WAVE', MIDDLE, 1)
+            x.switch('LFO MODE', MIDDLE, 1)
             again()
             s = x.lfo2()
             self.assertTrue(self.panel(x))
@@ -367,7 +381,7 @@ class Select(unittest.TestCase):
     def test_load_panel_keeps_lfo2(self):
         x, s = self.x, (2, 1, 0, 900, 800, 1, 1, 0)
         x.load(with_bits(PROGRAM(0), block(s)))
-        x.switch('LFO WAVE', MIDDLE, 1)
+        x.switch('LFO MODE', MIDDLE, 1)
         T.Envelope.panel(self, x)
         self.assertEqual(x.read(LOAD_PANEL, 1), b'\0')
         self.assertEqual(x.lfo2(), s)
@@ -375,7 +389,7 @@ class Select(unittest.TestCase):
 
     def test_midi_and_motion_stay_with_lfo1(self):
         x = self.x
-        x.switch('LFO WAVE', MIDDLE, 1)
+        x.switch('LFO MODE', MIDDLE, 1)
         s = x.lfo2()
         for source in (3, 4):
             for p, v in ((0x36, 0), (0x36, 2), (0x37, 0), (0x38, 100 * source), (0x39, 100 * source), (0x3A, 0), (0x3A, 1)):
@@ -393,23 +407,23 @@ class Select(unittest.TestCase):
         for v in (0, 1023, 700):
             x.knob('LFO RATE', raw(v), 0)
         self.assertEqual(x.call(0x08046504, 0x38), 700)
-        x.switch('LFO WAVE', MIDDLE, 1)
+        x.switch('LFO MODE', MIDDLE, 1)
         x.knob('LFO RATE', raw(600), 0)
         self.assertEqual(x.lfo2()[3], 500)                      # not caught yet
         x.knob('LFO RATE', raw(400), 0)
         x.knob('LFO RATE', raw(300), 0)
         self.assertEqual(x.lfo2()[3], 300)
-        x.switch('LFO WAVE', TOP, 1)
+        x.switch('LFO MODE', TOP, 1)
         x.knob('LFO RATE', raw(310), 0)
         self.assertEqual(x.call(0x08046504, 0x38), 700)
-        x.switch('LFO WAVE', MIDDLE, 1)
+        x.switch('LFO MODE', MIDDLE, 1)
         x.knob('LFO RATE', raw(100), 0)
         self.assertEqual(x.lfo2()[3], 300)
 
     def test_through_zero(self):
         """INT through 0 on a program that has only INT set: no restart, as LFO1."""
         x = self.x
-        x.switch('LFO WAVE', MIDDLE, 1)
+        x.switch('LFO MODE', MIDDLE, 1)
         x.knob('LFO INT', raw(200))
         self.assertEqual(x.u32(PENDING), 15)                   # it comes into use
         x.write(PENDING, bytes(4))
@@ -423,12 +437,12 @@ class Select(unittest.TestCase):
 class Popups(unittest.TestCase):
     def test_match_mockups_in_both_settings(self):
         x = Unit()
-        sel = lambda: x.switch('LFO WAVE', MIDDLE, 1)
+        sel = lambda: x.switch('LFO MODE', MIDDLE, 1)
         base = with_bits(PROGRAM(0), block((1, 1, 2, 520, 776, 0, 0, 0)))
         for setting in (1, 2):                                  # Parameter Disp Normal, All
             x.call(0x0804472C, 0x16, setting, 0)
             for name, setup, act in (
-                    ('edit 2', None, sel), ('edit 1', None, lambda: x.switch('LFO WAVE', TOP, 1)),
+                    ('edit 2', None, sel), ('edit 1', None, lambda: x.switch('LFO MODE', TOP, 1)),
                     ('mode bpm', None, lambda: x.switch('LFO MODE', 2)),
                     ('mode 1-shot', None, lambda: x.switch('LFO MODE', 0)),
                     ('target', None, lambda: x.switch('LFO TARGET', 0)),
@@ -459,7 +473,7 @@ class Popups(unittest.TestCase):
         x = Unit()
         for mode in (6, 7, 8, 9, 10, 11):
             x.write(MODE, [mode])
-            for act in (lambda: x.switch('LFO WAVE', MIDDLE, 1), lambda: x.switch('LFO MODE', 2),
+            for act in (lambda: x.switch('LFO MODE', MIDDLE, 1), lambda: x.switch('LFO MODE', 2),
                         lambda: x.knob('LFO RATE', raw(9)), lambda: x.switch('LFO MODE', 1)):
                 self.assertEqual(x.popup(act), [], mode)
 
@@ -541,7 +555,7 @@ class Menu(unittest.TestCase):
         x.write(SCREEN_ID + 4, [6, 5])
         x.button(6)
         self.assertEqual(x.entry()[2], 700)
-        x.switch('LFO WAVE', MIDDLE, 1)
+        x.switch('LFO MODE', MIDDLE, 1)
         x.switch('LFO MODE', 2)
         self.assertEqual(x.entry()[2], 10)
         x.encoder(63)
@@ -717,11 +731,11 @@ class Sound(unittest.TestCase):
                 self.assertLessEqual(abs(min(p) - min(q)), size / 20 + 2, (s, i))
 
     def test_panel_to_sound(self):
-        """SHIFT + LFO WAVE to the middle, TARGET to PITCH and INT up: the pitch moves."""
+        """SHIFT + LFO MODE to the middle, TARGET to PITCH and INT up: the pitch moves."""
         def act(x):
             x.load(self.program(OFF))
             sent = list(x.packets)
-            x.switch('LFO WAVE', MIDDLE, 1)
+            x.switch('LFO MODE', MIDDLE, 1)
             for go in (lambda: x.switch('LFO TARGET', 2), lambda: x.knob('LFO RATE', raw(1000)), lambda: x.knob('LFO INT', raw(900))):
                 go()
                 sent += x.packets

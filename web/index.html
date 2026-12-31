@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <title>Minilogue XD Extended Patcher</title>
-<meta name="description" content="Patch your own copy of Korg's minilogue xd firmware 2.10 in your browser: ADSR and ASR envelope types and a second LFO. Nothing is uploaded.">
+<meta name="description" content="Patch your own copy of Korg's minilogue xd firmware 2.10 in your browser: ADSR and ASR envelope types and one or two more LFOs. Nothing is uploaded.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
@@ -39,9 +39,9 @@
         <figure><svg viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"><path d="M2 44L18 4L38 22H66L90 44H98"/></svg><figcaption>ASR</figcaption></figure>
       </div>
       <p>For the second envelope. ADSR and ASR hold at a sustain level. ADSR also has its own release time.</p></section>
-    <section class="add"><h2>A second LFO</h2>
+    <section class="add"><h2>One or two more LFOs</h2>
       <svg viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"><path d="M2 23L14 4L38 42L62 4L86 42L98 23"/></svg>
-      <p>Its own wave, mode, target, rate and intensity. <a href="https://github.com/FatRodzianko/Minilogue-XD-Extended/blob/main/docs/CONTROLS.md">All controls</a></p></section>
+      <p>3.00 adds a second LFO. 4.00 adds a third one too, with more waves, and an LFO can move another one's rate. <a href="https://github.com/FatRodzianko/Minilogue-XD-Extended/blob/main/docs/CONTROLS.md">All controls</a></p></section>
   </div>
 
   <section class="step" aria-labelledby="h1">
@@ -100,7 +100,7 @@
       <li>Now the voices: turn the unit off. Hold <strong>button 13, REC and REST</strong> and turn it on. Wait for
         <code>Update complete!</code></li>
       <li>Turn the unit off. Hold <strong>button 16</strong> and turn it on. It should show
-        <strong class="v-system">SYSTEM 2.19</strong> and <strong class="v-voice">VOICE 1.06</strong>.</li>
+        <strong class="v-system">SYSTEM 3.00</strong> and <strong class="v-voice">VOICE 1.06</strong>.</li>
     </ol>
     <p class="hint">Don't turn the unit off during an update. On Windows 11 24H2 or later, read
       <a href="https://www.korg.com/news/2026/0312/">Korg's notice about its USB driver</a> first.</p>
@@ -111,10 +111,11 @@
     <table>
       <tr><th scope="row">Back to stock 2.10</th><td>Hold <strong>buttons 14 and 16</strong> and turn the unit on. When
         it shows <code>Version Up Mode</code>, run the updater from Korg's untouched folder. In <strong>Config...</strong>, tick <strong>Skip Version Check</strong>, then
-        update. Then update the voices again. Going back from 2.19 worked on one module.</td></tr>
+        update. Then update the voices again, with <strong>button 13, REC and REST</strong> as above. <strong>The unit won't ask for it.</strong>
+        Turn it on with <strong>button 16</strong> held to check: <strong>SYSTEM 2.10</strong> and <strong>VOICE 1.02</strong>. Going back from 2.19, an earlier build of 3.00, worked on one module.</td></tr>
       <tr><th scope="row">The unit doesn't start, or freezes</th><td>Turn it off and go back to stock. Update mode is in a
         part of the firmware that the mod doesn't change.</td></tr>
-      <tr><th scope="row">LFO2 does nothing</th><td>Turn up its INT. If that doesn't help, check that the versions show
+      <tr><th scope="row">A new LFO does nothing</th><td>Turn up its INT. If that doesn't help, check that the versions show
         <strong class="v-voice">VOICE 1.06</strong>.</td></tr>
     </table>
     <p class="hint"><a href="https://github.com/FatRodzianko/Minilogue-XD-Extended/blob/main/docs/INSTALL.md#if-something-goes-wrong">More problems and answers</a></p>

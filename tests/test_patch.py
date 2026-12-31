@@ -20,14 +20,13 @@ import sqez  # noqa: E402
 import xdfw  # noqa: E402
 
 STOCK = stock()
-NAME = 'minilogue_xd_SYSTEM_ver0219.vsb'
-PUBLISHED = '27fbabc631806383'
 FAULT = 'This is a fault in the patcher'
 with open(patch.LIST, encoding='utf-8') as _f:
     ENTRIES = json.load(_f)
 DATA_FILE = os.path.join(os.path.dirname(patch.LIST), ENTRIES[0]['data'])
 with open(DATA_FILE, encoding='utf-8') as _f:
     DATA = json.load(_f)
+NAME, FIRST = DATA['output']['file'], DATA['version']
 
 
 def two_versions(folder):
@@ -63,13 +62,13 @@ class Case(unittest.TestCase):
             f.write(content)
         text = io.StringIO()
         with contextlib.redirect_stdout(text):
-            code = patch.main([path, *(more or (self.out,))])
+            code = patch.main([path, *(more or (self.out, '--version', FIRST))])
         with open(path, 'rb') as f:
             self.assertEqual(f.read(), content)                 # the input is never changed
         return code, text.getvalue()
 
-    def refused(self, content, message):
-        code, text = self.run_it(content)
+    def refused(self, content, message, version=FIRST):
+        code, text = self.run_it(content, self.out, '--version', version)
         self.assertEqual(code, 1, text)
         self.assertIn(message, text)
         self.assertEqual(os.listdir(self.out), [])
@@ -86,7 +85,7 @@ class RightFile(Case):
     def test_warns_about_a_second_file(self):
         with open(os.path.join(self.out, 'other.VSB'), 'wb'):
             pass
-        code, text = self.run_it(STOCK, os.path.join(self.out, 'mine.vsb'))
+        code, text = self.run_it(STOCK, os.path.join(self.out, 'mine.vsb'), '--version', FIRST)
         self.assertEqual(code, 0, text)
         self.assertIn('WARNING: this folder also holds other.VSB', text)
         self.assertEqual(sorted(os.listdir(self.out)), ['mine.vsb', 'other.VSB'])
@@ -101,7 +100,7 @@ class RightFile(Case):
             self.assertEqual(f.read(), b'mine')
 
     def test_folder_that_does_not_exist(self):
-        code, text = self.run_it(STOCK, os.path.join(self.out, 'no', 'x.vsb'))
+        code, text = self.run_it(STOCK, os.path.join(self.out, 'no', 'x.vsb'), '--version', FIRST)
         self.assertEqual(code, 1)
         self.assertIn("can't write", text)
 
@@ -131,7 +130,7 @@ class WrongFile(Case):
         with open(os.path.join(self.out, NAME), 'rb') as f:
             new = f.read()
         os.remove(os.path.join(self.out, NAME))
-        self.refused(new, 'already patched, to version 2.19 of this mod')
+        self.refused(new, 'already patched, to version %s of this mod' % FIRST)
 
     def test_other_kinds(self):
         for d, m in ((b'', "isn't a minilogue xd firmware file"), (b'hello' * 99, "isn't a minilogue xd firmware file"),
@@ -142,7 +141,8 @@ class WrongFile(Case):
             self.refused(d, m)
 
     def test_missing_file_and_no_arguments(self):
-        for a, code, m in (([os.path.join(self.dir, 'none')], 1, "can't read"), ([self.dir], 1, "can't read"),
+        for a, code, m in (([os.path.join(self.dir, 'none'), '--version', FIRST], 1, "can't read"),
+                           ([self.dir, '--version', FIRST], 1, "can't read"),
                            ([], 2, 'KORG_FILE'), (['-h'], 2, 'KORG_FILE'), (['a', '--version'], 2, 'KORG_FILE'),
                            (['a', '--other'], 2, 'KORG_FILE'), (['a', '--list'], 2, 'KORG_FILE'), (['a', 'b', 'c'], 2, 'KORG_FILE')):
             text = io.StringIO()
@@ -154,7 +154,19 @@ class WrongFile(Case):
 class Versions(Case):
     def test_only_one(self):
         """No question while there's nothing to choose. Naming it works too, and a wrong one is refused."""
-        code, text = self.run_it(STOCK, '--version', '2.19', self.out)
+        path, _ = two_versions(self.dir)
+        with open(path, encoding='utf-8') as f:
+            one = json.load(f)[:1]
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(one, f)
+        with mock.patch.object(patch, 'LIST', path):
+            self.only_one()
+
+    def only_one(self):
+        code, text = self.run_it(STOCK, self.out)
+        self.assertEqual((code, os.listdir(self.out)), (0, [NAME]), text)
+        os.remove(os.path.join(self.out, NAME))
+        code, text = self.run_it(STOCK, '--version', FIRST, self.out)
         self.assertEqual((code, os.listdir(self.out)), (0, [NAME]), text)
         code, text = self.run_it(STOCK, self.out, '--version', '2.16')
         self.assertEqual(code, 2)
@@ -163,11 +175,11 @@ class Versions(Case):
     def test_two(self):
         path, second = two_versions(self.dir)
         with mock.patch.object(patch, 'LIST', path):
-            code, text = self.run_it()                          # never guesses
+            code, text = self.run_it(STOCK, self.out)           # never guesses
             self.assertEqual((code, os.listdir(self.out)), (2, []), text)
-            for m in ('choose a version', '2.19', '2.90  Second. Made up.', '--version 2.19'):
+            for m in ('choose a version', FIRST, '2.90  Second. Made up.', '--version ' + FIRST):
                 self.assertIn(m, text)
-            code, text = self.run_it(STOCK, self.out, '--version', '2.19')
+            code, text = self.run_it(STOCK, self.out, '--version', FIRST)
             self.assertEqual((code, os.listdir(self.out)), (0, [NAME]), text)
             with open(os.path.join(self.out, NAME), 'rb') as f:
                 self.assertEqual(hashlib.sha256(f.read()).hexdigest(), DATA['output']['sha256'])
@@ -177,7 +189,7 @@ class Versions(Case):
             with open(os.path.join(self.out, 'minilogue_xd_SYSTEM_ver0290.vsb'), 'rb') as f:
                 self.assertEqual(f.read(), second)
             os.remove(os.path.join(self.out, 'minilogue_xd_SYSTEM_ver0290.vsb'))
-            code, text = self.run_it(second, self.out, '--version', '2.19')     # the other version's file
+            code, text = self.run_it(second, self.out, '--version', FIRST)     # the other version's file
             self.assertEqual((code, os.listdir(self.out)), (1, []), text)
             self.assertIn('already patched, to version 2.90', text)
 
@@ -185,7 +197,7 @@ class Versions(Case):
         text = io.StringIO()
         with contextlib.redirect_stdout(text):
             self.assertEqual(patch.main(['--list']), 0)
-        self.assertIn('2.19  ' + ENTRIES[0]['title'], text.getvalue())
+        self.assertIn(FIRST + '  ' + ENTRIES[0]['title'], text.getvalue())
 
     def test_bad_list(self):
         path, _ = two_versions(self.dir)
@@ -205,19 +217,28 @@ def BAD_LISTS(good):
 
 
 class PatchData(Case):
-    def test_is_the_published_file(self):
-        """2.19, as flashed and tested on a Module on 2026-12-29"""
-        self.assertEqual(DATA['output']['sha256'][:16], PUBLISHED)
-
-    @unittest.skipIf(build_mod.TESTED['basic'] is None, 'the source is ahead of the published patch until it was tested on a Module')
+    @unittest.skipIf(None in (build_mod.TESTED['basic'], build_mod.TESTED['plus']), 'the source is ahead of the published patches until it was tested on a Module')
     def test_is_up_to_date(self):
-        """The data in the repository is what the source gives. If not: build_mod.py KORG_FILE --data"""
-        self.assertEqual(DATA['source_sha256'], build_mod.source_hash())
-        vsb, plist, vlist = build_mod.build(STOCK)
-        self.assertEqual(json.loads(json.dumps(build_mod.patch_data(vsb, plist, vlist))), DATA)
-        self.assertEqual(DATA['output']['sha256'], build_mod.TESTED['basic'])
-        d = patching.load(DATA_FILE)
-        self.assertEqual((d['changes']['main'], d['changes']['voice']), (plist, vlist))
+        """Both versions are on offer, and their data is what the source gives. If not: build_mod.py KORG_FILE --data,
+        and once more with --plus"""
+        self.assertEqual([e['version'] for e in ENTRIES], ['%d.%02d' % build_mod.BUILDS[k]['version'] for k in ('basic', 'plus')])
+        for e, kind in zip(ENTRIES, ('basic', 'plus')):
+            name = os.path.join(os.path.dirname(patch.LIST), e['data'])
+            with open(name, encoding='utf-8') as f:
+                data = json.load(f)
+            self.assertEqual(data['source_sha256'], build_mod.source_hash())
+            vsb, plist, vlist = build_mod.build(STOCK, kind=kind)
+            self.assertEqual(json.loads(json.dumps(build_mod.patch_data(vsb, plist, vlist, kind))), data)
+            self.assertEqual(data['output']['sha256'], build_mod.TESTED[kind])
+            d = patching.load(name)
+            self.assertEqual((d['changes']['main'], d['changes']['voice']), (plist, vlist))
+
+    def test_both_with_the_patcher(self):
+        """Every version on offer, made as a user makes it"""
+        for e in ENTRIES:
+            code, text = self.run_it(STOCK, self.out, '--version', e['version'])
+            self.assertEqual(code, 0, text)
+            self.assertIn('System %s' % e['version'], text)
 
     def broken(self, edit, message):
         d = copy.deepcopy(DATA)
@@ -225,11 +246,12 @@ class PatchData(Case):
         with open(os.path.join(self.dir, 'data.json'), 'w') as f:
             f.write(d if isinstance(d, str) else json.dumps(d))
         path = os.path.join(self.dir, 'versions.json')
+        version = d['version'] if isinstance(d, dict) else FIRST
         with open(path, 'w') as f:
-            json.dump([{**ENTRIES[0], 'version': d['version'] if isinstance(d, dict) else '2.19', 'data': 'data.json'}], f)
+            json.dump([{**ENTRIES[0], 'version': version, 'data': 'data.json'}], f)
         with mock.patch.object(patch, 'LIST', path):
-            self.refused(STOCK, message)
-            self.refused(STOCK, FAULT)
+            self.refused(STOCK, message, version)
+            self.refused(STOCK, FAULT, version)
 
     def test_unusable(self):
         self.broken(lambda d: '{"format": 1', 'damaged or missing')

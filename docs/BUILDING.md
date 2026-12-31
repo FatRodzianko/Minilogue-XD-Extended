@@ -14,15 +14,16 @@ The build script finds the toolchain in its usual folder on Windows or on the PA
 
 ```
 python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb
+python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb --plus
 ```
 
-This writes `build/minilogue_xd_SYSTEM_ver0219.vsb`. The script doesn't change Korg's file, and it never touches the unit. It stops if Korg's file isn't exactly 2.10, if a place to be changed doesn't hold the expected bytes, or if anything else would change.
+The first one writes `build/minilogue_xd_SYSTEM_ver0300.vsb`, the second one `build/minilogue_xd_SYSTEM_ver0400.vsb`. The script doesn't change Korg's file, and it never touches the unit. It stops if Korg's file isn't exactly 2.10, if a place to be changed doesn't hold the expected bytes, or if anything else would change.
 
 **The last line must say:**
 
 > It is byte for byte the file that was tested on a Module.
 
-The file's SHA-256 is then `27fbabc63180638387ed888ab1c1a6076461129db396f12a5deae16aa53338a0`. If you get a warning instead, nobody has tested your file on a unit.
+The files' SHA-256 values are in `BUILDS` in `tools/build_mod.py`. If you get a warning instead, nobody has tested your file on a unit.
 
 Next: [Installing](INSTALL.md).
 
@@ -43,7 +44,7 @@ On Linux or Mac:
 XD_VSB=/path/to/minilogue_xd_SYSTEM_ver0210.vsb python3 tests/run_all.py
 ```
 
-All 402 tests should pass. After you change the mod, those that need the new version tested on a unit are skipped as long as its `tested` in `tools/build_mod.py` is `None`. It takes about six minutes. A few of them fail if your compiler gives a different file than the tested one.
+All 405 tests should pass. After you change the mod, those that need the new version tested on a unit are skipped as long as its `tested` in `tools/build_mod.py` is `None`. It takes about six minutes. A few of them fail if your compiler gives a different file than the tested one.
 
 The emulator doesn't cover sound, real timing, the real panel, or the transfer to the unit.
 
@@ -51,17 +52,18 @@ The emulator doesn't cover sound, real timing, the real panel, or the transfer t
 
 ## The patch data
 
-`tools/patch.py` doesn't compile anything. It reads `patch/extended-2.19.json`, which holds the compiled mod and every change. After changing anything in `mod/` or `tools/build_mod.py`, make it again:
+`tools/patch.py` doesn't compile anything. It reads `patch/extended-3.00.json` or `patch/extended-4.00.json`, which hold the compiled mod and every change. After changing anything in `mod/` or `tools/build_mod.py`, make both again:
 
 ```
 python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb --data
+python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb --plus --data
 ```
 
-This only works if the result is the tested file, whose SHA-256 is in `BUILDS` in `tools/build_mod.py`. Change that only after testing your build on a unit. `tests/test_patch.py` fails if the data and the source don't match.
+This only works if the results are the tested files, whose SHA-256 values are in `BUILDS`. Change those only after testing your build on a unit. `tests/test_patch.py` fails if the data and the source don't match.
 
 ### Offering another version
 
-`patch/versions.json` lists the versions that both patchers offer. To add one, put its data file into `patch/` and add an entry with its version, a title, a sentence about it and the file's name. The web page then asks which one to make, and `tools/patch.py` needs `--version`. The first entry is the one the web page starts with.
+`patch/versions.json` lists the versions that both patchers offer. To add one, put its data file into `patch/` and add an entry with its version, a title, a sentence about it and the file's name. The web page asks which one to make, and `tools/patch.py` needs `--version`. The first entry is the one the web page starts with.
 
 The files already on offer must stay byte for byte the same. The patchers check that each time.
 
@@ -76,26 +78,25 @@ python -m http.server 8000 --bind 127.0.0.1 --directory build/site
 
 Then open `http://localhost:8000`. The first command puts the page and the patch data together in a new folder. Delete that folder before you run it again.
 
-## The load meter
+## The two versions
 
-```
-python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb --meter
-```
+`BUILDS` in `tools/build_mod.py` lists what can be built:
 
-This makes the 2.18 test build: 2.19 with load meters. While you hold SHIFT, EG INT shows one of two readings, each for the time since the last reading. In this build, SHIFT + EG INT doesn't change EG INT.
+| Options | Makes |
+|---|---|
+| none | 3.00, version 1. The same as 2.19, but for the number and the switch that picks the LFO. |
+| `--plus` | 4.00, version 2 |
+| `--meter` | 2.18, a test build: version 1 with the load meters. SHIFT + LFO WAVE picks the LFO here. |
+| `--plus --meter` | 2.27, a test build: version 2 with the load meters |
+
+Version 2 is version 1 plus a fix in Korg's own code (`mod/voice/fixes.s`), a third LFO, three more waves for all LFOs, and another LFO's rate as a target. Its LFOs have their own files, `mod/lfos.c` and in `mod/voice` `lfos.c`, `lfos.inc`, `hooks2.s` and `tick.s`. The rest is in the parts marked `PLUS`. Version 1 must stay byte for byte the tested file, whatever is added to version 2.
+
+## The load meters
+
+In the test builds, EG INT shows one of two readings while you hold SHIFT, each for the time since the last reading. SHIFT + EG INT doesn't change EG INT there.
 
 - **Left half of the knob: the main chip**, for example `CPU 85%  LATE 0`. CPU is the longest time the effects took for one block of sound, as a share of the time available. LATE counts the blocks that weren't finished in time. Ignore the first reading after loading a program. Loading always shows a high value.
-- **Right half: the voice chips**, for example `VCE 82%  LATE 0`, the highest of the four voices. `VCE --` means that not all voices have been asked since the last reading, so wait a second. `VCE FULL` means that a voice had no time to answer.
-
-## Version 2
-
-```
-python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb --plus
-```
-
-This makes version 2, which isn't finished and isn't offered by the patchers yet. It's version 1 plus a fix in Korg's own code (`mod/voice/fixes.s`), a third LFO, three more waves for all LFOs, and another LFO's rate as a target. Its LFOs have their own files, `mod/lfos.c` and in `mod/voice` `lfos.c`, `lfos.inc`, `hooks2.s` and `tick.s`. The rest is in the parts marked `PLUS`. In it, SHIFT + LFO WAVE picks the new waves (top reverse saw, middle sample & glide, bottom sample & hold), SHIFT + LFO MODE picks the LFO (top LFO1, middle LFO2, bottom LFO3), SHIFT + LFO TARGET makes another LFO's rate the target, by the same positions, with INT as the amount, and the menu pages of LFO2 and LFO3 are on buttons 2 and 3. `BUILDS` in `tools/build_mod.py` lists what can be built. Version 1 must stay byte for byte the tested file, whatever is added to version 2.
-
-The current state is a test build with the load meters. If a voice had no time to answer, the right half shows `VCE FULL` and `LATE --`: the number of late blocks comes with the answers. To leave the meters out, take `'plus'` out of `METERS` in `tools/build_mod.py`.
+- **Right half: the voice chips**, for example `VCE 82%  LATE 0`, the highest of the four voices. `VCE --` means that not all voices have been asked since the last reading, so wait a second. `VCE FULL` means that a voice had no time to answer. Version 2 then shows `LATE --`, because the number of late blocks comes with the answers.
 
 ## Changing the mod
 
@@ -124,4 +125,5 @@ It looks for firmware, personal paths and e-mail addresses in the files git woul
 | `tools/sqez.py` | Packs and unpacks the images inside it |
 | `tools/leak_check.py` | See above |
 | `tools/screen.py` | Draws the unit's screen with Korg's own code |
+| `tools/draw_screens.py` | Draws the screens in the guides, `docs/images/*.svg`, with a font made for them |
 | `tools/mockups_eg.py`, `mockups_lfo.py`, `mockups_sheet.py` | Make pictures of the new screens. The last one needs Pillow. The pictures show Korg's font, so they aren't in the repository. |

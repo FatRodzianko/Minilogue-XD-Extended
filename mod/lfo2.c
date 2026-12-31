@@ -24,6 +24,11 @@ enum { ONE_SHOT, NORMAL, BPM };
 enum { CUTOFF, SHAPE, PITCH };
 enum { C_RATE = 6, C_AMOUNTS, C_WAVE, C_TARGETS, C_RESTART };  /* voice commands */
 enum { SW_TARGET = 1, SW_MODE = 8, SW_WAVE = 12 };
+#ifdef METER
+enum { SW_PICK = SW_WAVE };                                    /* with SHIFT, picks the LFO. 2.18 stays as it was tested */
+#else
+enum { SW_PICK = SW_MODE };
+#endif
 enum { P_RATE = 0x38, P_DEPTH = 0x39, KNOB_RATE = 24 };
 
 typedef struct {
@@ -431,7 +436,7 @@ u32 lfo_switch(u32 sw, u32 position)
     u32 id = sw == SW_WAVE ? M_WAVE : sw == SW_MODE ? M_MODE : M_TARGET, i = id - M_WAVE;
     if (sw != SW_WAVE && sw != SW_MODE && sw != SW_TARGET)
         return 0;
-    if (sw == SW_WAVE && shift_held()) {                       /* top 2 LFO1, 1 LFO2, bottom 0 nothing */
+    if (sw == SW_PICK && shift_held()) {                       /* top 2 LFO1, 1 LFO2, bottom 0 nothing */
         if (position) {
             L.selected = position == 1;
             popup(13, "LFO EDIT", L.selected ? "LFO2" : "LFO1", 0);

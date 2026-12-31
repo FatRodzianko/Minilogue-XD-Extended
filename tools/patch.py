@@ -1,11 +1,11 @@
 """Patches your copy of Korg's minilogue xd firmware 2.10. Needs only Python.
 
-  python tools/patch.py KORG_FILE [OUTPUT] [--version 2.19]
+  python tools/patch.py KORG_FILE [OUTPUT] [--version 3.00]
   python tools/patch.py --list                    shows the versions you can make
 
 KORG_FILE is minilogue_xd_SYSTEM_ver0210.vsb from Korg's System Updater 2.10. OUTPUT is a file or
 a folder. Without it, the patched file goes into the current folder. Korg's file isn't changed,
-and no existing file is overwritten. You only need --version if there's more than one to choose from.
+and no existing file is overwritten. --version says which one to make.
 """
 import os
 import sys

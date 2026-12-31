@@ -1,9 +1,9 @@
 """Builds the mod from Korg's 2.10 update file. Nothing is flashed, and Korg's file isn't changed.
 
-  python tools/build_mod.py KORG_FILE            writes build/minilogue_xd_SYSTEM_ver0219.vsb
-  python tools/build_mod.py KORG_FILE --meter    the 2.18 test build: the same with the load meters
-  python tools/build_mod.py KORG_FILE --plus     version 2, not finished: 2.19 and fixes of Korg's own code
-  python tools/build_mod.py KORG_FILE --data     also writes patch/extended-2.19.json, for patch.py
+  python tools/build_mod.py KORG_FILE            version 1: writes build/minilogue_xd_SYSTEM_ver0300.vsb
+  python tools/build_mod.py KORG_FILE --plus     version 2: ver0400.vsb, with LFO3 and more
+  python tools/build_mod.py KORG_FILE --meter    the test builds with the load meters: 2.18, and with --plus 2.27
+  python tools/build_mod.py KORG_FILE --data     also writes the patch data for patch.py. With --plus, version 2's
 
 KORG_FILE is Korg's minilogue_xd_SYSTEM_ver0210.vsb. It can also be given in XD_VSB.
 
@@ -31,15 +31,18 @@ from patching import BASE, CODE_END, V_CODE, V_END  # noqa: E402
 
 CODE = 0x0807CAC0
 TX_TASK = 0x20015A00                                # to 0x20015CFF. The mod's variables are at 0x20015800 to 0x200159FF
-# What can be built. basic: the envelopes and LFO2. meter: the same with the load meters, for tests. plus: basic
-# fixes of Korg's own code and more LFO waves (2.20, with only the fix, passed on 2026-12-29). Stock is 2.10 with voice 1.02. tested: SHA-256 of the build after it was flashed
-# and tested on a Module, or None.
+# What can be built. Stock is 2.10 with voice 1.02. tested: SHA-256 of the build after it was flashed and tested on a
+# Module, or None.
+#   basic       version 1: the envelopes and LFO2. 2.19, which passed on 2026-12-29, with a new number, and SHIFT + MODE picks the LFO.
+#   plus        version 2: also a fix of Korg's own code, LFO3, more waves, and an LFO's rate as a target
+#   meter, plus-meter   the same two with the load meters, for tests
 BUILDS = {
-    'basic': dict(version=(2, 19), voice=(1, 6), tested='27fbabc63180638387ed888ab1c1a6076461129db396f12a5deae16aa53338a0'),
+    'basic': dict(version=(3, 0), voice=(1, 6), tested='9aa5c86a9e6a3eeae8ae290b87a89d97846c0a5b2df431e7187e677351cf1f9d'),
+    'plus': dict(version=(4, 0), voice=(1, 14), tested='79a8e579af38be091bff6da2382ff185b16824040791bae6a4fa7cc3bc4a92b1'),
     'meter': dict(version=(2, 18), voice=(1, 5), tested='27a31a4eecc1e27eba941530d94be0bfdf32482eedb85e4b1dc3d7f1489e405b'),
-    # 2.26 with voice 1.12 passed on 2026-12-30. This one has LFO3 too. Both are test builds with the load meters.
-    'plus': dict(version=(2, 27), voice=(1, 13), tested='086762dfa69d0d2c6b311e31e4f063a112bc1960db20b693cd37b381323b2ba2')}
-METERS = ('meter', 'plus')                          # kinds with the load meters. For a release, take 'plus' out.
+    'plus-meter': dict(version=(2, 27), voice=(1, 13), tested='086762dfa69d0d2c6b311e31e4f063a112bc1960db20b693cd37b381323b2ba2')}
+METERS = ('meter', 'plus-meter')
+PLUS = ('plus', 'plus-meter')
 TESTED = {k: b['tested'] for k, b in BUILDS.items()}
 V_LENGTHS, V_COMMANDS = 0x0800D646, 0x0800D748      # packet lengths and handlers by command number
 V_NEW = ((0x06, 7, 'lfo_rate'), (0x07, 10, 'lfo_amounts'), (0x08, 4, 'lfo_wave'),
@@ -100,7 +103,7 @@ def run(*a):
 
 def compile_mod(src=os.path.join(ROOT, 'mod'), files=None, base=CODE, labels=LABELS, kind='basic', data=()):
     """Returns (bytes at base, {name: address}). data: labels of data"""
-    files = files or ('hooks.s', 'eg.c', 'lfos.c' if kind == 'plus' else 'lfo2.c')
+    files = files or ('hooks.s', 'eg.c', 'lfos.c' if kind in PLUS else 'lfo2.c')
     meter = kind in METERS and files != ('tick.s',)
     with tempfile.TemporaryDirectory() as t:
         elf, out = os.path.join(t, 'mod.elf'), os.path.join(t, 'mod.bin')
@@ -118,7 +121,7 @@ def compile_mod(src=os.path.join(ROOT, 'mod'), files=None, base=CODE, labels=LAB
             '-ffreestanding', '-fno-builtin', '-fno-tree-loop-distribute-patterns', '-nostdlib',
             '-Wall', '-Wextra', '-Werror', '-Wl,--no-warn-rwx-segments', '-Wl,-e,0', '-T', ld, '-o', elf,
             '-I', src, *(('-DMETER', '-Wa,--defsym,METER=1') if meter else ()),
-            *(('-DPLUS', '-Wa,--defsym,PLUS=1') if kind == 'plus' else ()),
+            *(('-DPLUS', '-Wa,--defsym,PLUS=1') if kind in PLUS else ()),
             *(os.path.join(src, n) for n in files + (('meter.c',) if meter else ())))
         run(tool('arm-none-eabi-objcopy'), '-O', 'binary', elf, out)
         syms = {n: int(a, 16) for a, _, n in
@@ -208,9 +211,9 @@ def patches(code, syms):
 
 
 def compile_voice(src=os.path.join(ROOT, 'mod'), kind='basic'):
-    more = {**(V_METER_LABELS if kind in METERS else {}), **(V_PLUS_LABELS if kind == 'plus' else {})}
+    more = {**(V_METER_LABELS if kind in METERS else {}), **(V_PLUS_LABELS if kind in PLUS else {})}
     d, files = os.path.join(src, 'voice'), ('hooks.s', 'lfo.c')
-    if kind != 'plus':
+    if kind not in PLUS:
         return compile_mod(d, files, V_CODE, {**V_LABELS, **more}, kind)
     size = len(ram_part(src, 0))
     at = V_END - (size + 15 & ~15)
@@ -263,19 +266,19 @@ def voice_patches(code, syms, kind='basic'):
         (0x08000EAE, '587c18b1', 'h_set_shape', 0),
         (0x08000F06, '022806d2', 'lfo_row', 0),
         (0x08002746, 'b4f88c30', 'h_note', 1),
-        (0x0800344C, 'b4f88c30', 'h_note', 1)) + (() if kind == 'plus' else (   # version 2: in the RAM's copy, see ram_part
+        (0x0800344C, 'b4f88c30', 'h_note', 1)) + (() if kind in PLUS else (   # version 2: in the RAM's copy, see ram_part
         (0x08000880, '387c00b3', 'h_vco', 0),
         (0x08000C04, '07f16005', 'h_idle', 0),
         (0x08000B54, '07f19005', 'h_lfo', 0)))]
     meter = 'h_audio' in syms
-    for n, size, name in V_NEW + (((0x0B, 2, 'load_ask'),) if meter else ()) + (V_NEW_PLUS if kind == 'plus' else ()):
+    for n, size, name in V_NEW + (((0x0B, 2, 'load_ask'),) if meter else ()) + (V_NEW_PLUS if kind in PLUS else ()):
         p.append((V_LENGTHS + 2 * n, bytes(2), struct.pack('<H', size)))
         p.append((V_COMMANDS + 4 * n, bytes(4), struct.pack('<I', syms[name] | 1)))
     for n, old, name in ((0x39, 0x0800236D, 'lfo1_amounts'), (0x4D, 0x0800243D, 'lfo1_targets')):
         p.append((V_COMMANDS + 4 * n, struct.pack('<I', old), struct.pack('<I', syms[name] | 1)))
     if meter:                                        # the audio interrupt's entry in the vector table
         p.append((0x0800007C, struct.pack('<I', 0x08001365), struct.pack('<I', syms['h_audio'] | 1)))
-    if kind == 'plus':
+    if kind in PLUS:
         p.append((V_COMMANDS + 4 * 0x38, struct.pack('<I', 0x08002343), struct.pack('<I', syms['lfo1_rate'] | 1)))
         p.append((0x0800593C, bytes.fromhex('fbf71aff'), branch(0x0800593C, syms['lfo_rates'], 1)))
         p.append((0x08006F24, bytes.fromhex('67ee807a'), branch(0x08006F24, syms['h_attack'])))
@@ -320,11 +323,10 @@ def patch_data(vsb, plist, vlist, kind='basic'):
 
 if __name__ == '__main__':
     args = sys.argv[1:]
-    kinds = [k for k in ('meter', 'plus') if '--' + k in args]
-    kind = (kinds or ['basic'])[0]
+    kind = '-'.join(k for k in ('plus', 'meter') if '--' + k in args) or 'basic'
     data = '--data' in args
     args = [a for a in args if a not in ('--meter', '--plus', '--data')]
-    if len(args) > 1 or len(kinds) > 1 or kind == 'meter' and data or any(a.startswith('-') for a in args):
+    if len(args) > 1 or kind in METERS and data or any(a.startswith('-') for a in args):
         sys.exit(__doc__)
     if args:
         os.environ['XD_VSB'] = args[0]

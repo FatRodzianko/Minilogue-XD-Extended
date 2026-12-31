@@ -20,7 +20,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'tests')]
-KINDS = {'.c', '.h', '.s', '.inc', '.py', '.json', '.md', '.html', '.css', '.js', '.yml'}
+KINDS = {'.c', '.h', '.s', '.inc', '.py', '.json', '.md', '.html', '.css', '.js', '.yml', '.svg'}
 NAMES = {'LICENSE', '.gitignore', '.gitattributes'}
 SKIP = {'.git', '__pycache__', 'build', 'mockups', 'flash', 'research', 'backup', 'samples', '.venv', 'venv'}
 BIGGEST = 100_000

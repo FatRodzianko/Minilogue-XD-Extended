@@ -29,7 +29,7 @@ class VersionFile(unittest.TestCase):
 
     def test_version_screen(self):
         """Korg's own version screen (0x0804B3A4) shows the version of each file."""
-        for vsb, want in ((STOCK, b'2.10'), (self.new, b'2.11'), (T.VSB, b'2.19')):
+        for vsb, want in ((STOCK, b'2.10'), (self.new, b'2.11'), (T.VSB, b'3.00'), (T.build_mod.build(T.STOCK, kind='plus')[0], b'4.00')):
             x, text = Xd(xdfw.split(vsb)[1][:xdfw.MAIN]), []
 
             def draw(e):

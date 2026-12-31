@@ -5,9 +5,12 @@ import json
 import os
 import pickle
 import random
+import shutil
 import struct
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import ROOT, stock  # noqa: E402
@@ -116,7 +119,7 @@ with open(os.path.join(ROOT, 'tests', 'screens.json')) as _f:
 
 class Build(unittest.TestCase):
     def test_only_planned_bytes(self):
-        ok = {0x2B, 0x100 + 0x7FC0D, 0x100 + 0x7FD00, 0x100 + 0x7FD01}
+        ok = {0x2A, 0x2B, 0x100 + 0x7FC0C, 0x100 + 0x7FC0D, 0x100 + 0x7FD00, 0x100 + 0x7FD01}      # the version and its sum
         for at, old, new in PLIST:
             o = at - 0x08000000
             self.assertEqual(STOCK_MAIN[o:o + len(old)], old)
@@ -126,12 +129,26 @@ class Build(unittest.TestCase):
     def test_parts(self):
         self.assertEqual(MAIN[:xdfw.BOOT_END], STOCK_MAIN[:xdfw.BOOT_END])
         a, b = xdfw.check(VSB), xdfw.check(STOCK)
-        self.assertEqual((a['version'], b['version']), ('2.19', '2.10'))
+        self.assertEqual((a['version'], b['version']), ('3.00', '2.10'))
         self.assertEqual((a['panel'], a['progs']), (b['panel'], b['progs']))   # voice: test_voice.py
 
     @unittest.skipIf(build_mod.TESTED['basic'] is None, 'this version has not been tested on a Module')
     def test_is_the_file_that_was_flashed(self):
         self.assertEqual(hashlib.sha256(VSB).hexdigest(), build_mod.TESTED['basic'])
+
+    def test_same_as_2_19_but_for_the_number_and_a_switch(self):
+        """2.19 passed on a Module on 2026-12-29. Since then version 1 has another number, and SHIFT + LFO MODE
+        picks the LFO instead of SHIFT + LFO WAVE. With both put back, it's that file."""
+        with tempfile.TemporaryDirectory() as t, mock.patch.dict(build_mod.BUILDS['basic'], version=(2, 19)):
+            src = shutil.copytree(os.path.join(ROOT, 'mod'), os.path.join(t, 'mod'))
+            with open(os.path.join(src, 'lfo2.c')) as f:
+                s = f.read()
+            self.assertEqual(s.count('SW_PICK = SW_MODE'), 1)
+            with open(os.path.join(src, 'lfo2.c'), 'w') as f:
+                f.write(s.replace('SW_PICK = SW_MODE', 'SW_PICK = SW_WAVE'))
+            old = build_mod.build(STOCK, src)[0]
+        self.assertEqual(hashlib.sha256(old).hexdigest(), '27fbabc63180638387ed888ab1c1a6076461129db396f12a5deae16aa53338a0')
+        self.assertEqual(xdfw.check(old)['voice'], xdfw.check(VSB)['voice'])
 
     def test_ram_is_unused_in_stock(self):
         """No pointer in stock leads into the 2.5 KB the state lives in."""
@@ -153,7 +170,7 @@ class StockBehavior(unittest.TestCase):
             self.assertEqual(self.got[k], self.want[k], k)
 
     def test_controls(self):
-        mine = ('SHIFT+EG TARGET', 'SHIFT+EG ATTACK', 'SHIFT+EG DECAY', 'SHIFT+LFO WAVE')
+        mine = ('SHIFT+EG TARGET', 'SHIFT+EG ATTACK', 'SHIFT+EG DECAY', 'SHIFT+LFO MODE')
         self.assertEqual(self.got['controls'].keys(), self.want['controls'].keys())
         for k, v in self.want['controls'].items():
             with self.subTest(k):

@@ -64,8 +64,8 @@ sheet('eg-menu.png', 'EG menu entries: PROGRAM EDIT, button 8 (MODULATION)', [
 sheet('lfo2-popups.png', 'LFO2 popups', [
     'Orange outline = new. The popup is the strip along the bottom. The waveform behind it is only an example.',
     'All LFO2 popups except the first two appear when you use the LFO controls while LFO2 is selected.'],
-    [('edit 2', 1, 'SHIFT + LFO WAVE, middle', 'The LFO controls now set LFO2'),
-     ('edit 1', 1, 'SHIFT + LFO WAVE, top', 'The LFO controls set LFO1 again'),
+    [('edit 2', 1, 'SHIFT + LFO MODE, middle', 'The LFO controls now set LFO2'),
+     ('edit 1', 1, 'SHIFT + LFO MODE, top', 'The LFO controls set LFO1 again'),
      ('wave', 1, 'LFO WAVE', 'SQR, TRI or SAW'),
      ('mode bpm', 1, 'LFO MODE at BPM', 'Rate follows the tempo'),
      ('mode normal', 1, 'LFO MODE at NORMAL', 'NORM is short for NORMAL, to fit'),

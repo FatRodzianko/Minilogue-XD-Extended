@@ -97,6 +97,7 @@ class Same(Case):
             self.assertEqual(r.get('kind'), 'PatchError', r)
             self.assertIn('the list of versions is damaged or missing', r['message'])
 
+    @unittest.skipIf(None in (test_patch.build_mod.TESTED['basic'], test_patch.build_mod.TESTED['plus']), 'the page is ahead of the published patches until they were tested on a Module')
     def test_page(self):
         """The folder for the web page holds the list, every version's data, and nothing else."""
         out = os.path.join(self.dir, 'site')
