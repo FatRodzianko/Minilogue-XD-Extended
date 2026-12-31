@@ -13,6 +13,8 @@ An unofficial mod of Korg's minilogue xd firmware 2.10. There are two versions:
 
 **Choose 3.00** if you want to stay as close to stock as possible, and **4.00** if you want all of it. You can change from one to the other later. [What 3.00 changes in the stock firmware](docs/HOW-IT-WORKS.md#what-300-changes-in-short) has a short overview.
 
+**4.00 is the more involved patch.** It still runs almost all of Korg's original code, but to make room for a third LFO, two time-critical parts of the voice code now run from the voice chips' RAM instead of their slower flash memory. They do the same work, just faster. 4.00 also fixes a short noise in the stock firmware, heard on the first notes of some multi engine VPM sounds after power-on.
+
 Everything has SHIFT shortcuts or menu entries, and is saved with your programs. Programs that don't use it load as before.
 
 > **Use at your own risk.** This is an unofficial modification, not made, approved or supported by Korg. It was tested on one minilogue xd module. Flashing firmware can fail and could permanently damage your unit. Korg doesn't support modified firmware or downgrading. Korg's license agreement for the firmware restricts modifying it. Read it and decide for yourself.
