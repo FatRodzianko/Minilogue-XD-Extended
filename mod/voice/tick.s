@@ -55,7 +55,7 @@ ENTRY h_vco
     ldr r3, [r7, #V_LFOS]
     lsrs r2, r3, #16
     bne 1f
-    ands r3, r3, #0xFF              @ without LFO2 and LFO3, Korg's code does it all
+    ands r3, r3, #0xFF              @ without LFO2 and LFO3, the stock code does it all
     beq.w stock_pitch_off
     b.w stock_pitch_on
 
@@ -123,13 +123,13 @@ ENTRY h_vco
     cbz r0, 4f
     ldr.w r0, [r5, #0x88]
     add r1, r0
-4:  @ Korg's table covers -8192 to 24575. One LFO can't leave that, but two or three can.
+4:  @ the table covers -8192 to 24575. One LFO can't leave that, but two or three can.
     add.w r1, r1, #0x2000
     usat r1, #15, r1
     sub.w r1, r1, #0x2000
     b.w stock_shape_add             @ looks up r1
 
-@ 0x08000AC2, replaces "adds r2, r2, r3; itt hs" in Korg's fourth wave for LFO1. Stock never uses it:
+@ 0x08000AC2, replaces "adds r2, r2, r3; itt hs" in the fourth wave for LFO1. Stock never uses it:
 @ it's random, but gives its value for one step only. r2 = phase, r3 = rate, r5 = LFO1.
 ENTRY h_lfo1
     adds r2, r2, r3
@@ -146,7 +146,7 @@ ENTRY h_lfo1
     RANDOM_VALUE                    @ past the end of a one-shot these keep their value
 
 @ 0x08000B12, replaces "ldr r4, [r5, #0x2C]; ldr r0, [r5, #8]". r1 = LFO1's wave value.
-@ Does what Korg's code does from there to 0x08000B52, and goes on with LFO2.
+@ Does the same as the code from there to 0x08000B52, and goes on with LFO2.
     .global h_lfo1_out
     .thumb_func
 h_lfo1_out:
@@ -177,7 +177,7 @@ h_lfo1_out:
     moveq r2, #0
     str r2, [r4]
 
-@ 0x08000B54. Korg's code has just put out LFO1, and LFO2 is added.
+@ 0x08000B54. LFO1 has just been put out, and LFO2 is added.
 @ r5 = LFO1, r4 = the multi engine's pitch and shape, r7 = 0x20008910. r1 is free as well.
     .macro DONE
     ldrb r0, [r7, #L3_USED]
@@ -407,7 +407,7 @@ ENTRY h_idle
     bne.w stock_idle
     ldr r2, [r5, #0x18]
     ldr r3, [r5, #0x14]
-    adds.w r2, r2, r3, lsr #1       @ Korg's code does this again and keeps it
+    adds.w r2, r2, r3, lsr #1       @ done again there, and kept
     bcc.w stock_idle
     movw r6, #:lower16:RANDOM1
     movt r6, #:upper16:RANDOM1
