@@ -282,7 +282,7 @@ That's with a plus in AMT. With a minus it's turned around: "only up" becomes on
 | `JOY Y` | The joystick up and down. Over MIDI, CC 1 is up and CC 2 is down. | Both ways | Push the joystick up or down, more than half of the way to its end |
 | `CV1` | The CV IN 1 jack. **CV IN Mode** must be at **Modulation**: PROGRAM EDIT, button 5. | Both ways | - |
 | `CV2` | The CV IN 2 jack, with the same setting | Both ways | - |
-| `RND` | A new random value for each note. It stays while the note sounds. | Both ways | - |
+| `RND` | A new random value each time you play a note, even the same key again. It stays while the note sounds. | Both ways | - |
 | `AT` | Channel aftertouch over MIDI: how hard you press a key you're holding | Only up | - |
 | `VOICE` | Which of the four voices plays the note: the full amount down, a third down, a third up, the full amount up | Both ways | - |
 
