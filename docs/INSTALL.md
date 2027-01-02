@@ -16,7 +16,7 @@ These steps were tested on one desktop module with Windows 10. See the [status t
 | | File | SYSTEM | VOICE |
 |---|---|---|---|
 | **3.00** | `minilogue_xd_SYSTEM_ver0300.vsb` | 3.00 | 1.06 |
-| **4.00** | `minilogue_xd_SYSTEM_ver0400.vsb` | 4.00 | 1.14 |
+| **4.16** | `minilogue_xd_SYSTEM_ver0416.vsb` | 4.16 | 1.22 |
 
 - Korg's System Updater 2.10 for Windows, from the download page for the [keyboard](https://www.korg.com/us/support/download/product/0/811/) or the [module](https://www.korg.com/us/support/download/product/0/819/). Both pages offer the same version.
 - Korg's Sound Librarian, from the same page, for the backup.
@@ -61,7 +61,7 @@ Hold the buttons down first, then switch the power on.
 8. Turn the unit off. Hold **button 16** and turn it on. Write down the three versions. They should be **SYSTEM 2.10**, **PANEL 1.02** and **VOICE 1.02**.
 9. If they're older, update to 2.10 with Korg's own updater and guide first. Do any panel or voice update the unit asks for, then repeat step 8.
 
-An earlier version of this mod is fine too. You don't have to go back to stock first. The old numbers in steps 14 and 16 are then different, and step 16 may show no dash. **Don't skip the voice update in that case either.** To go from 4.00 to 3.00, open **Config...** in step 14 and tick **Skip Version Check** first.
+An earlier version of this mod is fine too. You don't have to go back to stock first. The old numbers in steps 14 and 16 are then different, and step 16 may show no dash. **Don't skip the voice update in that case either.** To go from 4.00 or 4.16 to 3.00, open **Config...** in step 14 and tick **Skip Version Check** first.
 
 ## 3. Prepare the folder
 

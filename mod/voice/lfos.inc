@@ -7,6 +7,7 @@
     .equ L_RATE,    8
     .equ L_OUT,     12     @ what LFO2 adds now to the pitch or to the shape
     .equ L_KIND,    6      @ from 0x20008970, LFO1's record (r5): what LFO2 moves
+    .equ L_MSHAPE,  -8     @ what the mod matrix adds to the multi engine's shape, see matrix.c
     .equ L_MODE,    7      @ 0 square, 1 triangle, 2 saw, + ONESHOT; STOPPED
     .equ ONESHOT,   4
     .equ STOPPED,   8

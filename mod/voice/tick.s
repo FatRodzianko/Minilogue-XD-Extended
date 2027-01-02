@@ -175,6 +175,8 @@ h_lfo1_out:
     lslne r2, r2, #18
     orrne.w r2, r2, r0, lsr #14
     moveq r2, #0
+    ldr r3, [r5, #L_MSHAPE]         @ the matrix's part
+    qadd r2, r2, r3
     str r2, [r4]
 
 @ 0x08000B54. LFO1 has just been put out, and LFO2 is added.

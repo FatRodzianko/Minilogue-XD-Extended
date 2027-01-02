@@ -262,6 +262,7 @@ li::marker { color: var(--value); font-weight: 700; }
 .add a { color: var(--pt-yellow); }
 .add svg { width: 100%; height: 46px; display: block; }
 .add path { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.add:nth-child(3) { grid-column: 1 / -1; }
 .curves { display: flex; gap: 14px; }
 .curves figure { margin: 0; flex: 1; min-width: 0; }
 .curves figcaption { font-size: 0.8rem; }
@@ -294,6 +295,9 @@ li::marker { color: var(--value); font-weight: 700; }
 table { border-collapse: collapse; width: 100%; }
 th, td { border-top: 1px solid; padding: 7px 10px 7px 0; vertical-align: top; text-align: left; }
 th { width: 36%; }
+.matrix { width: auto; font-size: 0.85rem; }
+.matrix th, .matrix td { width: 5.5em; padding: 3px 10px 3px 0; border: 0; }
+.matrix th { color: var(--pt-yellow); }
 
 .foot {
   color: var(--pt-gray);

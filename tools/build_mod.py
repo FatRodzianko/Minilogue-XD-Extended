@@ -1,8 +1,8 @@
 """Builds the mod from Korg's 2.10 update file. Nothing is flashed, and Korg's file isn't changed.
 
   python tools/build_mod.py KORG_FILE            version 1: writes build/minilogue_xd_SYSTEM_ver0300.vsb
-  python tools/build_mod.py KORG_FILE --plus     version 2: ver0400.vsb, with LFO3 and more
-  python tools/build_mod.py KORG_FILE --meter    the test builds with the load meters: 2.18, and with --plus 2.27
+  python tools/build_mod.py KORG_FILE --plus     version 2: ver0415.vsb, with LFO3, the mod matrix and more
+  python tools/build_mod.py KORG_FILE --meter    the test builds with the load meters: 2.18, and with --plus 4.09
   python tools/build_mod.py KORG_FILE --data     also writes the patch data for patch.py. With --plus, version 2's
 
 KORG_FILE is Korg's minilogue_xd_SYSTEM_ver0210.vsb. It can also be given in XD_VSB.
@@ -34,13 +34,14 @@ TX_TASK = 0x20015A00                                # to 0x20015CFF. The mod's v
 # What can be built. Stock is 2.10 with voice 1.02. tested: SHA-256 of the build after it was flashed and tested on a
 # Module, or None.
 #   basic       version 1: the envelopes and LFO2. 2.19, which passed on 2026-12-29, with a new number, and SHIFT + MODE picks the LFO.
-#   plus        version 2: also a fix of Korg's own code, LFO3, more waves, and an LFO's rate as a target
+#   plus        version 2: also a fix of Korg's own code, LFO3, more waves, an LFO's rate as a target, and the mod matrix
 #   meter, plus-meter   the same two with the load meters, for tests
 BUILDS = {
     'basic': dict(version=(3, 0), voice=(1, 6), tested='9aa5c86a9e6a3eeae8ae290b87a89d97846c0a5b2df431e7187e677351cf1f9d'),
-    'plus': dict(version=(4, 0), voice=(1, 14), tested='79a8e579af38be091bff6da2382ff185b16824040791bae6a4fa7cc3bc4a92b1'),
+    'plus': dict(version=(4, 16), voice=(1, 22),
+                 tested='dc08efe89e102425e555e251c56c365e05803c98b16f85bda9fe5806a3c038a5'),
     'meter': dict(version=(2, 18), voice=(1, 5), tested='27a31a4eecc1e27eba941530d94be0bfdf32482eedb85e4b1dc3d7f1489e405b'),
-    'plus-meter': dict(version=(2, 27), voice=(1, 13), tested='086762dfa69d0d2c6b311e31e4f063a112bc1960db20b693cd37b381323b2ba2')}
+    'plus-meter': dict(version=(4, 9), voice=(1, 17), tested=None)}
 METERS = ('meter', 'plus-meter')
 PLUS = ('plus', 'plus-meter')
 TESTED = {k: b['tested'] for k, b in BUILDS.items()}
@@ -52,10 +53,15 @@ V_LABELS = dict(stock_pitch_on=0x08000884, stock_pitch_add=0x0800088C, stock_pit
                 stock_lfo_done=0x08000B58, stock_idle=0x08000C08, stock_flash=0x080057D6,
                 stock_set_pitch_on=0x08000E42, stock_set_pitch_off=0x08000E4A,
                 stock_set_shape_on=0x08000EB2, stock_set_shape_off=0x08000EBA)
-LABELS = dict(korg_tick=0x0802AA74, korg_wait=0x080091B2, korg_clock=0x0802AB7C, korg_tempo=0x0802AD00,
+LABELS = dict(stock_control=0x08046BD4, stock_noted=0x08046BBE, stock_bend=0x08021E18,
+              korg_tick=0x0802AA74, korg_wait=0x080091B2, korg_clock=0x0802AB7C, korg_tempo=0x0802AD00,
               korg_start=0x0802AD30, korg_note=0x08026E9C)
 METER_LABELS, V_METER_LABELS = dict(korg_asked=0x0804E87A), dict(stock_audio=0x08001364)
-V_PLUS_LABELS = dict(stock_attack=0x08006F28, stock_lfo1_wave=0x08000AFC)
+V_PLUS_LABELS = dict(stock_attack=0x08006F28, stock_lfo1_wave=0x08000AFC, korg_vco_pitch=0x08000E2A, stock_shape=0x08000E9E,
+                     stock_cutoff=0x080024D6, stock_resonance=0x08004330, stock_cross=0x080051BC, korg_level_out=0x080019E8,
+                     korg_amp_level=0x08000FA2, korg_parameter=0x080014B0)
+# Version 2 has more code than fits there: the mod matrix is in a second blank part of each chip's flash (start, end).
+CODE_2, V_CODE_2 = (0x08079240, 0x0807B000), (0x0800EA10, 0x0800F000)
 # Version 2: the control interrupt's copy in the voice chip's RAM, see mod/voice/ram.c. Its table of vectors needs a
 # multiple of 512. Korg's routine and the constants it reads keep their distance, and our hooks fit in between.
 R_VECTORS, R_TICK = 0x2000DE00, 0x2000DFA0
@@ -66,7 +72,7 @@ R_ENGINE = 0x2000EAE4
 ENGINE, ENGINE_END, LOOP, LOOP_BACK = 0x08006A34, 0x08006E14, 0x0800673A, 0x08006BBE
 WAVES, WAVES_END, WAVES_AT = 0x080055BE, 0x0800568C, 0x08006C56
 WAVE_POINTERS = ((0x2000BE24, 0x080055BE), (0x2000BE40, 0x0800561E), (0x2000BE5C, 0x0800561E), (0x2000BE9C, 0x080055BE))
-V_NEW_PLUS = ((0x0C, 7, 'lfo_random'), (0x0D, 4, 'lfo1_shape'), (0x0E, 8, 'lfo_routes'))
+V_NEW_PLUS = ((0x0C, 7, 'lfo_random'), (0x0D, 4, 'lfo1_shape'), (0x0E, 8, 'lfo_routes'), (0x0F, 7, 'matrix_slot'))
 # PROGRAM EDIT pages with three stock entries, and what they get: names and numbers
 PAGES = ((0x0806F7EC, (('EG Type', 0xE0), ('EG Sustain', 0xE1), ('EG Release', 0xE2))),
          (0x0806F778, (('LFO2 Wave', 0xE3), ('LFO2 Mode', 0xE4), ('LFO2 Target', 0xE5), ('LFO2 Rate', 0xE6),
@@ -101,8 +107,9 @@ def run(*a):
     return r.stdout
 
 
-def compile_mod(src=os.path.join(ROOT, 'mod'), files=None, base=CODE, labels=LABELS, kind='basic', data=()):
-    """Returns (bytes at base, {name: address}). data: labels of data"""
+def compile_mod(src=os.path.join(ROOT, 'mod'), files=None, base=CODE, labels=LABELS, kind='basic', data=(), second=None):
+    """Returns (bytes at base, {name: address}). data: labels of data. second: (files, (start, end)) for the second
+    part of the flash, its bytes are then in the names as 'second part': (start, bytes)"""
     files = files or ('hooks.s', 'eg.c', 'lfos.c' if kind in PLUS else 'lfo2.c')
     meter = kind in METERS and files != ('tick.s',)
     with tempfile.TemporaryDirectory() as t:
@@ -113,19 +120,31 @@ def compile_mod(src=os.path.join(ROOT, 'mod'), files=None, base=CODE, labels=LAB
                 f.write('%s = 0x%08X;\n' % (n, a | 1))
             for n, a in dict(data).items():
                 f.write('%s = 0x%08X;\n' % (n, a))
+            if second:
+                f.write('SECTIONS { .second 0x%08X : { *second_*.o(.text* .rodata*) } }\n' % second[1][0])
             f.write('SECTIONS { . = 0x%08X; .text : { *(.text*) *(.rodata*) }\n'
                     '.data : { *(.data*) *(.bss*) *(COMMON) }\n'
                     'ASSERT(SIZEOF(.data) == 0, "variables must use the State struct")\n'
-                    '/DISCARD/ : { *(.ARM.*) *(.comment) *(.note*) } }\n' % base)
-        run(tool('arm-none-eabi-gcc'), '-mcpu=cortex-m4', '-mthumb', '-mgeneral-regs-only', '-Os',
-            '-ffreestanding', '-fno-builtin', '-fno-tree-loop-distribute-patterns', '-nostdlib',
-            '-Wall', '-Wextra', '-Werror', '-Wl,--no-warn-rwx-segments', '-Wl,-e,0', '-T', ld, '-o', elf,
-            '-I', src, *(('-DMETER', '-Wa,--defsym,METER=1') if meter else ()),
-            *(('-DPLUS', '-Wa,--defsym,PLUS=1') if kind in PLUS else ()),
-            *(os.path.join(src, n) for n in files + (('meter.c',) if meter else ())))
-        run(tool('arm-none-eabi-objcopy'), '-O', 'binary', elf, out)
+                    '/DISCARD/ : { *(.ARM.*) *(.comment) *(.note*) *(checks) } }\n' % base)
+        gcc = (tool('arm-none-eabi-gcc'), '-mcpu=cortex-m4', '-mthumb', '-mgeneral-regs-only', '-Os',
+               '-ffreestanding', '-fno-builtin', '-fno-tree-loop-distribute-patterns', '-Wall', '-Wextra', '-Werror',
+               '-I', src, *(('-DMETER', '-Wa,--defsym,METER=1') if meter else ()),
+               *(('-DPLUS', '-Wa,--defsym,PLUS=1') if kind in PLUS else ()))
+        objects = []
+        for n in second[0] + (('meter.c',) if meter else ()) if second else ():
+            objects.append(os.path.join(t, 'second_%s.o' % n))
+            run(*gcc, '-c', '-o', objects[-1], os.path.join(src, n))
+        run(*gcc, '-nostdlib', '-Wl,--no-warn-rwx-segments', '-Wl,-e,0', '-T', ld, '-o', elf,
+            *(os.path.join(src, n) for n in files + (('meter.c',) if meter and not second else ())), *objects)
+        run(tool('arm-none-eabi-objcopy'), '-O', 'binary', '-j', '.text', elf, out)
         syms = {n: int(a, 16) for a, _, n in
                 (line.split() for line in run(tool('arm-none-eabi-nm'), '--defined-only', elf).splitlines())}
+        if second:
+            run(tool('arm-none-eabi-objcopy'), '-O', 'binary', '-j', '.second', elf, out + '2')
+            with open(out + '2', 'rb') as f:
+                syms['second part'] = (second[1][0], f.read())
+            if second[1][0] + len(syms['second part'][1]) > second[1][1]:
+                raise BuildError('the second part is too long')
         with open(out, 'rb') as f:
             return f.read(), syms
 
@@ -164,7 +183,16 @@ PLUS_PATCHES = (
     (0x08047582, '987d9047', 'h_motion_end', 1),
     (0x08045328, 'fff700fd', 'h_record', 1),
     (0x08045078, 'e5f754bb', 'h_target1', 0),
-    (0x08045090, 'e5f748bb', 'h_int1', 0))
+    (0x08045090, 'e5f748bb', 'h_int1', 0),
+    (0x08023FB4, '099b0093', 'h_velocity', 1),
+    (0x08046BD0, '2de9f04f', 'h_control', 0),
+    (0x08046BB8, '044b03eb', 'h_control_noted', 0),
+    (0x08021E14, 'f8b5334c', 'h_bend', 0),
+    (0x080265AE, '1bf007bb', 'matrix_button', 0),
+    (0x080265F6, '1bf07bbb', 'matrix_encoder', 0),
+    (0x080266C2, '1bf0fbb9', 'matrix_switch', 0),
+    (0x08026652, '1bf00dbc', 'matrix_knob', 0),
+    (0x08026662, '1bf005bc', 'matrix_knob', 0))
 
 
 def patches(code, syms):
@@ -207,6 +235,9 @@ def patches(code, syms):
         p.append((page + 8 + 4 * had, bytes(4 * k), struct.pack('<%dI' % k, *ptrs)))
         p.append((page + 0x38 + had, bytes(k), bytes(i for _, i in entries)))
     p.append((CODE, b'\xFF' * len(code + names), code + names))
+    if 'second part' in syms:
+        at, part = syms['second part']
+        p.append((at, b'\xFF' * len(part), part))
     return p
 
 
@@ -217,8 +248,9 @@ def compile_voice(src=os.path.join(ROOT, 'mod'), kind='basic'):
         return compile_mod(d, files, V_CODE, {**V_LABELS, **more}, kind)
     size = len(ram_part(src, 0))
     at = V_END - (size + 15 & ~15)
-    code, syms = compile_mod(d, ('hooks2.s', 'lfos.c', 'fixes.s', 'ram.c'), V_CODE, {**V_LABELS, **more}, kind,
-                             dict(ram_pieces=at, ram_vectors=R_VECTORS - 0x20000000, ram_engine=R_ENGINE - 0x20000000))
+    code, syms = compile_mod(d, ('hooks2.s', 'lfos.c', 'fixes.s', 'ram.c', 'matrix2.s'), V_CODE, {**V_LABELS, **more}, kind,
+                             dict(ram_pieces=at, ram_vectors=R_VECTORS - 0x20000000, ram_engine=R_ENGINE - 0x20000000),
+                             (('matrix.s', 'matrix.c'), V_CODE_2))
     syms['ram part'] = (at, ram_part(src, at))
     return code, syms
 
@@ -284,15 +316,25 @@ def voice_patches(code, syms, kind='basic'):
         p.append((0x08006F24, bytes.fromhex('67ee807a'), branch(0x08006F24, syms['h_attack'])))
         p.append((ENGINE, bytes.fromhex(ENGINE_HAD), branch(ENGINE, syms['h_engine'])))
         p.append((0x080058F6, bytes.fromhex('fbf7fbff'), branch(0x080058F6, syms['ram_start'], 1)))
-        at, part = syms['ram part']
-        p.append((at, b'\xFF' * len(part), part))
+        for at, old, name in ((0x0800258E, 'fef74cbc', 'h_m_pitch'), (0x08000E9A, '022832d2', 'h_m_shape'),
+                              (0x080024D2, '80f30d00', 'h_m_cutoff'), (0x0800432C, '114b10b5', 'h_m_resonance'),
+                              (0x080051B8, 'b1f5005f', 'h_m_cross'), (0x08001438, '2e4bd860', 'h_m_mlevel'),
+                              (0x08002586, '198203e0', 'h_m_mpitch'), (0x0800250A, 'fef74abd', 'h_m_amp'),
+                              (0x080014AC, '134b1b68', 'h_m_param')):
+            if name in syms:                            # the last one isn't in the build with the load meters
+                p.append((at, bytes.fromhex(old), branch(at, syms[name])))
+        for at, old in ((0x0800268C, 'fff7acf9'), (0x080033B8, 'fef716fb'), (0x08002A08, 'fef7eeff')):
+            p.append((at, bytes.fromhex(old), branch(at, syms['h_m_level'], 1)))
+        for at, part in (syms['ram part'], syms['second part']):
+            p.append((at, b'\xFF' * len(part), part))
     p.append((0x080001FC, b'\1\2', bytes(BUILDS[kind]['voice'])))
     p.append((V_CODE, b'\xFF' * len(code), code))
     return p
 
 
 def build(vsb, src=os.path.join(ROOT, 'mod'), kind='basic'):
-    plist = patches(*compile_mod(src, labels={**LABELS, **(METER_LABELS if kind in METERS else {})}, kind=kind))
+    plist = patches(*compile_mod(src, labels={**LABELS, **(METER_LABELS if kind in METERS else {})}, kind=kind,
+                                 second=(('matrix.c',), CODE_2) if kind in PLUS else None))
     vlist = voice_patches(*compile_voice(src, kind), kind)
     new = patching.make(vsb, plist, vlist, BUILDS[kind]['version'])
     boot = [xdfw.split(d)[1][:xdfw.BOOT_END] for d in (vsb, new)]

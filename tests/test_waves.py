@@ -51,7 +51,18 @@ def following(v):
     return (v * 1664525 + 1013904223) & 0xFFFFFFF
 
 
+NOT_REVERSED = b'\x8F\x0F\x0E\0\x40\0\0'                     # for the mod matrix, goes with each wave: neither LFO2 nor LFO3 is
+
+
 class Two(L.Two):
+    hide = True                                                 # that packet: LFO1 has nothing like it
+
+    def _send(self, e):
+        r = super()._send(e)
+        if self.hide and self.packets and self.packets[-1][1] == NOT_REVERSED:
+            self.packets.pop()
+        return r
+
     def tick(self):
         self.at(0x0802B0FC, 0x0802B100, r5=0x2000BF14)
         if self.signals:                                        # both LFOs may have something to send
@@ -97,13 +108,13 @@ class OldPopups(V1.Popups):
 
 class OldSaving(V1.Saving):
     def test_what_loading_sends(self):
-        """As in version 1, plus one packet for the modulation"""
+        """As in version 1, plus one packet for the modulation, and with each wave one for the matrix"""
         load, own = self.x.load, []
 
         def without(*a):
             got = load(*a)
             own.append([bytes(d[2:]) for _, d in got if d[1] == 0x0E])
-            return [p for p in got if p[1][1] != 0x0E]
+            return [p for p in got if p[1][1] != 0x0E and p[1] != NOT_REVERSED]
         self.x.load = without
         super().test_what_loading_sends()
         self.assertEqual(own[-5:], [[], [bytes([0, 4] * 3)], [bytes([0, 4] * 3)], [bytes([0, 4] * 3)], []])

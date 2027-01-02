@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="856" height="190" viewBox="0 0 856 190" font-family="sans-serif" fill="#222">
+<rect width="856" height="190" rx="8" fill="#f4f4f2"/>
+<g transform="translate(20 20)"><rect y="-4" width="256" height="118" rx="6" fill="#fff"/>
+<path d="M8 55h240" stroke="#bbb" stroke-dasharray="4 4"/>
+<path d="M8 100L88 10L88 100L168 10L168 100L248 10" fill="none" stroke="#c40" stroke-width="3" stroke-linejoin="round"/>
+<text x="0" y="136" font-size="13" font-weight="bold">Reverse saw (RSAW)</text><text x="0" y="153" font-size="12" fill="#555">Rises slowly, drops at once</text></g>
+<g transform="translate(300 20)"><rect y="-4" width="256" height="118" rx="6" fill="#fff"/>
+<path d="M8 55h240" stroke="#bbb" stroke-dasharray="4 4"/>
+<path d="M8 35L56 87L104 17L152 65L200 100L248 45" fill="none" stroke="#c40" stroke-width="3" stroke-linejoin="round"/>
+<text x="0" y="136" font-size="13" font-weight="bold">Sample &amp; glide (S&amp;G)</text><text x="0" y="153" font-size="12" fill="#555">Slides from one random value to the next</text></g>
+<g transform="translate(580 20)"><rect y="-4" width="256" height="118" rx="6" fill="#fff"/>
+<path d="M8 55h240" stroke="#bbb" stroke-dasharray="4 4"/>
+<path d="M8 35L48 35L48 87L88 87L88 17L128 17L128 65L168 65L168 100L208 100L208 45L248 45" fill="none" stroke="#c40" stroke-width="3" stroke-linejoin="round"/>
+<text x="0" y="136" font-size="13" font-weight="bold">Sample &amp; hold (S&amp;H)</text><text x="0" y="153" font-size="12" fill="#555">Jumps to a random value and stays there</text></g>
+</svg>

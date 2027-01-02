@@ -44,6 +44,7 @@ class Files(unittest.TestCase):
     def test_is_the_tested_file(self):
         self.assertEqual(hashlib.sha256(T.build_mod.build(T.STOCK, kind='plus')[0]).hexdigest(), T.build_mod.TESTED['plus'])
 
+    @unittest.skipIf(T.build_mod.TESTED['plus-meter'] is None, 'this version was not on a Module with the meters')
     def test_with_the_meters_it_is_2_27(self):
         """2.27 passed on a Module on 2026-12-30. The release is the same source without the load meters."""
         self.assertEqual(hashlib.sha256(T.build_mod.build(T.STOCK, kind='plus-meter')[0]).hexdigest(), T.build_mod.TESTED['plus-meter'])
@@ -51,7 +52,7 @@ class Files(unittest.TestCase):
 
     def test_versions(self):
         s = xdfw.check(VSB)
-        self.assertEqual((s['version'], s['voice version'], s['panel version']), ('4.00', '1.14', '1.02'))
+        self.assertEqual((s['version'], s['voice version'], s['panel version']), ('4.16', '1.22', '1.02'))
 
 
 class Vpm(Chip):

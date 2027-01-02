@@ -71,7 +71,10 @@ ENTRY h_note
     str r0, [r2, #L_PHASE - 0x60]
     lsrs r3, r3, #8
     strb r3, [r2, #L_MODE]
-1:  ldrh.w r3, [r4, #0x8C]
+1:  push {r4, lr}
+    bl matrix_note
+    pop {r4, lr}
+    ldrh.w r3, [r4, #0x8C]
     bx lr
 
 .ifdef METER

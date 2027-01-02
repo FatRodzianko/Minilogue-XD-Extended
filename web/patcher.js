@@ -3,7 +3,7 @@
 
 const BASE = 0x08000000, HDR = 0x100, BODY = 0xc0000, MAIN = 0x80000, BOOT_END = 0x8000;
 const MARK = 0x7fc00, MAIN_SUM = 0x7fd00, EXT_SUM = 0x8000e;
-const CODE_END = 0x0807fc00, V_CODE = 0x0801eee0, V_END = 0x08020000, V_USER = 0x0800ea04;
+const CODE_END = 0x0807fc00, V_CODE = 0x0801eee0, V_END = 0x08020000, V_USER = 0x0800f000;
 const FORMAT = 1;
 
 export class PatchError extends Error {}    // a check failed: no file may be offered

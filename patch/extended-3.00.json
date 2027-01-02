@@ -11,7 +11,7 @@
   "file": "minilogue_xd_SYSTEM_ver0300.vsb",
   "sha256": "9aa5c86a9e6a3eeae8ae290b87a89d97846c0a5b2df431e7187e677351cf1f9d"
  },
- "source_sha256": "88ef6e01d22327eafa4d7ca1e05f087dfe4956d453eeb1e7b5e2cc62a0f5767f",
+ "source_sha256": "2fbbfc4dcd580f50e1996b8ce333b08959a57b19cce3bb83904ce4430381b6c5",
  "compiler": "15.2.1",
  "main": [
   {

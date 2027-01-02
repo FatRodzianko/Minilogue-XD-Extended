@@ -25,11 +25,12 @@ typedef struct {
    stock never uses. Together that's 48 bytes. All zero: a program without our settings.
    Later settings go into the unused bytes, so 0 there must always mean "as stock". */
 enum { STEPS = 64, BLOCK = 48, MARK = 0xE6, VERSION = 1 };
-enum { B_MARK, B_VERSION, B_TYPE, B_RELEASE_SET, B_SUSTAIN, B_RELEASE = 6, B_LFO = 8, B_LFO3 = 15, B_SECONDS = 22, B_AIMS, B_CRC = 46 };
+enum { B_MARK, B_VERSION, B_TYPE, B_RELEASE_SET, B_SUSTAIN, B_RELEASE = 6, B_LFO = 8, B_LFO3 = 15, B_SECONDS = 22, B_AIMS, B_SLOTS, B_CRC = 46 };
 /* B_LFO: 1 if LFO2 is used, wave | mode << 2 | target << 4, rate (2), depth (2),
    osc | key sync << 2 | voice sync << 3. B_LFO3, version 2: the same for LFO3.
    B_SECONDS, version 2: see lfo_seconds. Version 1 plays the wave these belong to instead.
-   B_AIMS, version 2: see lfo_aims. */
+   B_AIMS, version 2: see lfo_aims.
+   B_SLOTS, version 2 from 4.01: the mod matrix (20), see matrix_pack. */
 
 #ifdef PLUS
 #define MORE(x) , x
@@ -103,6 +104,8 @@ static u32 unpack(const u8 *seq, Eg *e, Lfo *l MORE(More *m))
 #ifdef PLUS
     l[0] = l[1] = n[0] = n[1] = LFO_OFF;
     m->seconds = m->aims = 0;
+    for (i = 0; i < SLOTS; i++)
+        m->slot[i] = (Slot){0, 0, 0};
 #else
     *l = n = LFO_OFF;
 #endif
@@ -150,6 +153,7 @@ static u32 unpack(const u8 *seq, Eg *e, Lfo *l MORE(More *m))
     i = b[B_AIMS];
     if (i < 64 && (i & 3) != 1 && (i >> 2 & 3) != 2 && i >> 4 != 3)    /* never its own, and nothing from a later version */
         m->aims = i;
+    matrix_unpack(b + B_SLOTS, m->slot);
 #endif
     return 1;
 }
@@ -167,7 +171,7 @@ void mod_pack(u8 *seq)
     for (i = 0; i < LFOS; i++)
         if (!lfo_same(l + i, &LFO_OFF) || lfo_seconds() >> (i + 1) & 1)
             used |= 1u << i;
-    if (!e.type && !e.release_set && !e.sustain && !used && !lfo_seconds() && !lfo_aims())
+    if (!e.type && !e.release_set && !e.sustain && !used && !lfo_seconds() && !lfo_aims() && !matrix_used())
 #else
     u8 *f = b + B_LFO;
     u32 lfo;
@@ -192,6 +196,7 @@ void mod_pack(u8 *seq)
             pack_lfo(b + B_LFO + i * (B_LFO3 - B_LFO), l + i);
     b[B_SECONDS] = lfo_seconds();
     b[B_AIMS] = lfo_aims();
+    matrix_pack(b + B_SLOTS);
 #else
     if (lfo) {
         f[0] = 1;
@@ -375,6 +380,14 @@ u32 mod_knob(u32 param, u32 v)
     return 1;
 }
 
+#ifdef PLUS
+void mod_knobs_lost(void)
+{
+    S.last[0] = S.last[1] = UNKNOWN;
+    lfo_knobs_lost();
+}
+#endif
+
 /* A switch moved. Returns 1 if the mod used it. */
 u32 mod_switch(u32 sw, u32 position)
 {
@@ -407,6 +420,7 @@ void mod_load(const u8 *prog, const u8 *seq)
     unpack(program_valid(prog) ? seq ? seq : prog + 0xA0 : (const u8 *)"", &e, l MORE(&more));
 #ifdef PLUS
     lfo_load_more(&more);
+    matrix_load(more.slot);
 #endif
     lfo_load(l);
     S.eg = S.saved = e;

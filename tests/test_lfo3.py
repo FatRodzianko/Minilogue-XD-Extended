@@ -284,8 +284,9 @@ class Stand:
         return k, n, v, q
 
     def _send(self, e):
+        before = len(self.packets)
         r = super()._send(e)
-        if self.modded and self.packets:
+        if self.modded and len(self.packets) > before:
             m, d = self.packets[-1]
             d = bytearray(d)
             if d[1] in (6, 7, 8, 9, 10, 12, 13) and d[2] < 2:   # LFO3 as LFO2, and LFO2 as something else

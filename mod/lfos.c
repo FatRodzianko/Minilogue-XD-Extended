@@ -52,7 +52,7 @@ typedef struct {
     u32 value[2][16];                                          /* random waves, LFO2 and LFO1: by voice, with voice sync this cycle's */
     u32 together[2];                                           /* voices with a common value */
     u8 borrowed;                                               /* a motion plays a normal wave instead of LFO1's second one */
-    volatile u8 moved;                                         /* bit per LFO: another one moves its rate */
+    volatile u8 moved;                                         /* bit per LFO: another one or the matrix moves its rate */
     u8 aim_borrowed;                                           /* as borrowed: a motion plays LFO1's normal target. The other one. */
     u8 aim[3];                                                 /* 1 to 3: the LFO whose rate this one moves. See More in mod.h */
     u16 int1;                                                  /* LFO1's INT as Korg's code last sent it */
@@ -69,7 +69,7 @@ typedef struct {
 _Static_assert(offsetof(One, any) == 23 && offsetof(One, ran) == 24 && offsetof(One, due) == 28, "see h_tick");
 _Static_assert(sizeof(One) == 184 && offsetof(State, hold) == 187 && offsetof(State, moved) == 329 && sizeof(State) <= 0x150,
                "see h_lfo1_end and h_record. The meter comes next");
-_Static_assert(sizeof(Third) <= 0x300, "0x20016000 is in use");
+_Static_assert(sizeof(Third) <= 0x100, "the matrix comes next");
 static One *of(u32 i) { return i == 1 ? &L.lfo2 : &L3.lfo3; }
 #define EACH(i) for (u32 i = 1; i < 3; i++)
 
@@ -180,7 +180,17 @@ static void send_routes(u32 lfo)                               /* always all of 
     voice_packet(0xF, p, 8);
 }
 
-static u32 in_use(u32 lfo) { return !lfo_same(&of(lfo)->now, &LFO_OFF) || L.second >> lfo & 1 || L.aim[lfo] || L.moved >> lfo & 1; }
+/* A bit for each LFO whose rate another one moves */
+static u32 aimed(void)
+{
+    u32 i, m = 0;
+    for (i = 0; i < 3; i++)
+        if (L.aim[i])
+            m |= 1u << (L.aim[i] - 1);
+    return m;
+}
+
+static u32 in_use(u32 lfo) { return !lfo_same(&of(lfo)->now, &LFO_OFF) || L.second >> lfo & 1 || L.aim[lfo] || aimed() >> lfo & 1 || matrix_wants(lfo); }
 
 static void send_wave(u32 lfo)
 {
@@ -191,6 +201,7 @@ static void send_wave(u32 lfo)
     if (lfo == 2 && L3.unused)                                 /* saves the voices some time */
         w |= UNUSED;
     send(lfo, C_WAVE, w | (l->mode == ONE_SHOT) << 2, 1, 0, 0);
+    matrix_reversed(is_reverse(1) | is_reverse(2) << 1);
 }
 
 /* LFO1: the voices take Korg's unfinished fourth wave as "the second one", see h_lfo1 there */
@@ -362,14 +373,7 @@ u32 mod_motion1_end(u32 wave)
 /* The program's, whatever a motion plays now */
 u32 lfo_seconds(void) { return L.second | L.borrowed; }
 
-static void find_moved(void)
-{
-    u32 i, m = 0;
-    for (i = 0; i < 3; i++)
-        if (L.aim[i])
-            m |= 1u << (L.aim[i] - 1);
-    L.moved = m;
-}
+void lfo_moved(void) { L.moved = aimed() | matrix_moves(); }
 
 void lfo_load_more(const More *m)
 {
@@ -379,13 +383,14 @@ void lfo_load_more(const More *m)
     L3.aims_saved = m->aims;
     for (i = 0; i < 3; i++)                                    /* lfo_load and Korg's part send them */
         L.aim[i] = m->aims >> 2 * i & 3;
-    find_moved();
+    lfo_moved();
     L.aim_borrowed = 0;
 }
 
 /* The program has loaded */
 void mod_loaded(void)
 {
+    matrix_loaded();
     if (!L.hold)
         return;
     L.hold = L.borrowed = 0;
@@ -532,7 +537,7 @@ static void aim1(u32 to)                                       /* LFO1 moves thi
     u32 old = L.aim[0];
     L.aim[0] = to;
     L.aim_borrowed = 0;
-    find_moved();
+    lfo_moved();
     changed((to ? to : old) - 1, send_routes);
 }
 
@@ -789,7 +794,7 @@ static void set_depth(u32 lfo, u32 v)
 static void set_aim(u32 lfo, u32 to)
 {
     L.aim[lfo] = to;
-    find_moved();
+    lfo_moved();
     if (to > 1 && !of(to - 1)->live)                           /* it comes into use */
         changed(to - 1, nothing);
 }
@@ -878,6 +883,21 @@ void lfo_load(const Lfo *l)
 }
 
 /* ---- panel ---- */
+
+void lfo_wanted(void)
+{
+    EACH(i)
+        if (!of(i)->live && in_use(i))
+            changed(i, everything);
+}
+
+u32 lfo_edited(void) { return L.lfo2.selected; }
+
+void lfo_knobs_lost(void)
+{
+    EACH(i)
+        of(i)->last[0] = of(i)->last[1] = UNKNOWN;
+}
 
 static void copy(char *to, const char *s)
 {

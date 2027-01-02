@@ -3,6 +3,9 @@
 #ifndef MOD_H
 #define MOD_H
 #include <stdint.h>
+#ifdef PLUS
+#include "matrix.h"
+#endif
 
 typedef uint8_t u8;
 typedef uint16_t u16;
@@ -81,13 +84,29 @@ void lfo_load(const Lfo *l);                                   /* 0: Load Panel.
 u32 lfo_seconds(void);
 /* A target can also be another LFO's rate. The normal one is kept, but not used then. For each LFO two bits, LFO1
    at bit 0: the number of the LFO whose rate it moves, 0 for none. */
-typedef struct { u8 seconds, aims; } More;
+/* A slot of the mod matrix (matrix.c). All 0: empty. */
+typedef struct { u8 source, to; short amount; } Slot;          /* amount -511 to 511 */
+typedef struct { u8 seconds, aims; Slot slot[SLOTS]; } More;
 u32 lfo_aims(void);
 void lfo_load_more(const More *m);                             /* before lfo_load */
 u32 lfo_of_page(void);                                         /* the LFO (0 to 2) that the open menu page sets */
 u32 lfo_value(u32 lfo, u32 id);
 u32 lfo_max(u32 lfo, u32 id);
 void lfo_set(u32 lfo, u32 id, u32 v);
+u32 lfo_edited(void);                                          /* the LFO (0 to 2) that the panel's LFO section sets */
+void lfo_knobs_lost(void);
+void lfo_wanted(void);                                         /* the matrix may want one that doesn't run yet */
+void mod_knobs_lost(void);                                     /* the knobs moved without us */
+/* matrix.c */
+void matrix_pack(u8 *b);                                       /* 20 bytes, all 0 before */
+void matrix_unpack(const u8 *b, Slot *to);
+u32 matrix_used(void);
+void matrix_load(const Slot *from);
+void matrix_loaded(void);
+u32 matrix_moves(void);                                        /* a bit for each LFO whose rate a slot moves */
+void matrix_reversed(u32 bits);                                /* bit 0, 1: LFO2, LFO3 has a reverse saw */
+void lfo_moved(void);                                          /* matrix_moves() may have changed */
+u32 matrix_wants(u32 lfo);                                     /* a slot has LFO 0 to 2 as its source */
 void lfo_text(u32 lfo, u32 id, u32 v, char *to);
 #else
 u32 lfo_value(u32 id);

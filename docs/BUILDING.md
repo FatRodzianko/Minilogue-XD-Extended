@@ -17,7 +17,7 @@ python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb
 python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb --plus
 ```
 
-The first one writes `build/minilogue_xd_SYSTEM_ver0300.vsb`, the second one `build/minilogue_xd_SYSTEM_ver0400.vsb`. The script doesn't change Korg's file, and it never touches the unit. It stops if Korg's file isn't exactly 2.10, if a place to be changed doesn't hold the expected bytes, or if anything else would change.
+The first one writes `build/minilogue_xd_SYSTEM_ver0300.vsb`, the second one `build/minilogue_xd_SYSTEM_ver0415.vsb`. The script doesn't change Korg's file, and it never touches the unit. It stops if Korg's file isn't exactly 2.10, if a place to be changed doesn't hold the expected bytes, or if anything else would change.
 
 **The last line must say:**
 
@@ -44,7 +44,7 @@ On Linux or Mac:
 XD_VSB=/path/to/minilogue_xd_SYSTEM_ver0210.vsb python3 tests/run_all.py
 ```
 
-All 405 tests should pass. After you change the mod, those that need the new version tested on a unit are skipped as long as its `tested` in `tools/build_mod.py` is `None`. It takes about six minutes. A few of them fail if your compiler gives a different file than the tested one.
+All 473 tests should pass. After you change the mod, those that need the new version tested on a unit are skipped as long as its `tested` in `tools/build_mod.py` is `None`. It takes about six minutes. A few of them fail if your compiler gives a different file than the tested one.
 
 The emulator doesn't cover sound, real timing, the real panel, or the transfer to the unit.
 
@@ -52,7 +52,7 @@ The emulator doesn't cover sound, real timing, the real panel, or the transfer t
 
 ## The patch data
 
-`tools/patch.py` doesn't compile anything. It reads `patch/extended-3.00.json` or `patch/extended-4.00.json`, which hold the compiled mod and every change. After changing anything in `mod/` or `tools/build_mod.py`, make both again:
+`tools/patch.py` doesn't compile anything. It reads `patch/extended-3.00.json` or `patch/extended-4.16.json`, which hold the compiled mod and every change. After changing anything in `mod/` or `tools/build_mod.py`, make both again:
 
 ```
 python tools/build_mod.py path/to/minilogue_xd_SYSTEM_ver0210.vsb --data
@@ -85,11 +85,11 @@ Then open `http://localhost:8000`. The first command puts the page and the patch
 | Options | Makes |
 |---|---|
 | none | 3.00, version 1. The same as 2.19, but for the number and the switch that picks the LFO. |
-| `--plus` | 4.00, version 2 |
+| `--plus` | 4.16, version 2. 4.15 was its last test build. |
 | `--meter` | 2.18, a test build: version 1 with the load meters. SHIFT + LFO WAVE picks the LFO here. |
-| `--plus --meter` | 2.27, a test build: version 2 with the load meters |
+| `--plus --meter` | 4.09, a test build: version 2 with the load meters. Not tested on a unit since the mod matrix was added. It has no room for the destination `SHIFT S`, and a slot on an LFO's rate waits for the next note in a silent voice. |
 
-Version 2 is version 1 plus a fix in Korg's own code (`mod/voice/fixes.s`), a third LFO, three more waves for all LFOs, and another LFO's rate as a target. Its LFOs have their own files, `mod/lfos.c` and in `mod/voice` `lfos.c`, `lfos.inc`, `hooks2.s` and `tick.s`. The rest is in the parts marked `PLUS`. Version 1 must stay byte for byte the tested file, whatever is added to version 2.
+Version 2 is version 1 plus a fix in Korg's own code (`mod/voice/fixes.s`), a third LFO, three more waves for all LFOs, another LFO's rate as a target, and the mod matrix. The matrix is in `mod/matrix.c` and in `mod/voice` `matrix.c`, `matrix.s`, `matrix2.s` and `matrix.inc`. Both chips share the numbers in `mod/matrix.h`. Its LFOs have their own files, `mod/lfos.c` and in `mod/voice` `lfos.c`, `lfos.inc`, `hooks2.s` and `tick.s`. The rest is in the parts marked `PLUS`. Version 1 must stay byte for byte the tested file, whatever is added to version 2.
 
 ## The load meters
 

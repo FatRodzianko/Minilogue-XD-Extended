@@ -14,7 +14,7 @@ import xdfw
 BASE = 0x08000000
 CODE_END = 0x0807FC00                               # end of the gap for the main chip's code
 V_CODE, V_END = 0x0801EEE0, 0x08020000              # unused end of the voice chip's flash
-V_USER = 0x0800EA04                                 # from here to V_CODE: the user oscillators' part
+V_USER = 0x0800F000                                 # from here to V_CODE: the user oscillators' part. Unused from 0x0800EA04
 FORMAT = 1
 
 

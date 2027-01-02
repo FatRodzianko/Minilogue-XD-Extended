@@ -220,6 +220,55 @@ ENTRY h_text
     GOTO 0804AED2
 1:  GOTO 0804B0D0
 
+.ifdef PLUS
+@ 0x08023FB4, a note's packet is made. Replaces "ldr r3, [sp, #0x24]; str r3, [sp]", the flags.
+@ [sp, #0x40] = the velocity. The next instructions call a function, so lr is free, and r3 is loaded again.
+ENTRY h_velocity
+    push {r0-r2, lr}
+    ldr r0, [sp, #0x34]
+    ldr r1, [sp, #0x50]
+    bl matrix_velocity
+    mov r3, r0
+    pop {r0-r2, lr}
+    str r3, [sp]
+    bx lr
+.endif
+
+.ifdef PLUS
+@ 0x08046BD0, the joystick up or down, CV IN or aftertouch: r0 = value, r1 = which, r2 = 0: only asks.
+@ Replaces "push {r4-fp, lr}"
+ENTRY h_control
+    cbz r2, 1f
+    push {r0-r3, ip, lr}
+    bl matrix_control
+    pop {r0-r3, ip, lr}
+1:  push {r4-r11, lr}
+    b.w stock_control
+
+@ 0x08046BB8, the joystick is back in the middle: r0 = 0, r1 = which. Korg's code only notes it.
+@ Replaces "ldr r3, =0x20010AD8; add.w r1, r3, r1, lsl #1"
+ENTRY h_control_noted
+    push {r0-r3, ip, lr}
+    bl matrix_control
+    pop {r0-r3, ip, lr}
+    movw r3, #0x0AD8
+    movt r3, #0x2001
+    add r1, r3, r1, lsl #1
+    b.w stock_noted
+
+@ 0x08021E14, the joystick sideways or pitch bend: r1 = value. Replaces "push {r3-r7, lr}; ldr r4, =0x200081F4"
+ENTRY h_bend
+    push {r0-r3, ip, lr}
+    mov r0, r1
+    movs r1, #5
+    bl matrix_control
+    pop {r0-r3, ip, lr}
+    push {r3-r7, lr}
+    movw r4, #0x81F4
+    movt r4, #0x2000
+    b.w stock_bend
+.endif
+
 @ ---- LFO2's timing, next to Korg's for LFO1. korg_... are the functions these calls went to. ----
 .macro KEEP fn                          @ call fn and lose no register
     push {r0-r3, ip, lr}

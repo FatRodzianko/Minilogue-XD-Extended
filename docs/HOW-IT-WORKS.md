@@ -25,7 +25,7 @@ Almost all of Korg's code stays as it is. The mod's own code sits in unused spac
 
 **What that means for the sound:** Korg's code does the same work, only sooner. A few very short smoothing times depend on how fast the chip gets around, so on heavy sounds they get shorter, for example from about 1.4 to 0.5 ms. This is the one thing that differs from stock even if you don't use the new features.
 
-The rest of this page has the details, and what version 4.00 adds.
+The rest of this page has the details, and what version 4.16 adds.
 
 ## The chips
 
@@ -74,7 +74,7 @@ The main chip keeps LFO2's settings, sends them, and does the restarts for tempo
 
 ### Main chip
 
-The mod's code is 5,564 bytes in version 1 and 10,432 in version 2, at `0x0807cac0`, in a gap of 12.6 KB. Its data is at `0x20015800` (envelope) and `0x20015840` (LFO2), in RAM that stock clears at start-up and doesn't use.
+The mod's code is 5,564 bytes in version 1 and 10,988 in version 2, at `0x0807cac0`, in a gap of 12.6 KB. Version 2 has another 3,048 bytes at `0x08079240`, in a gap of 7.4 KB. Its data is at `0x20015800` (envelope) and `0x20015840` (LFO2), in RAM that stock clears at start-up and doesn't use.
 
 | Address | Change |
 |---|---|
@@ -115,7 +115,7 @@ The code is at `0x0801eee0`. The main loop's part of the data is at `0x2000dc00`
 | `0x08000f06` | Shape curve |
 | `0x08002746`, `0x0800344c` | Restart at a new note |
 | Command tables | Five new commands. `0x39` and `0x4D` go through our code. |
-| `0x080001fc` | The voice version: 1.06 in 3.00, 1.14 in 4.00 |
+| `0x080001fc` | The voice version: 1.06 in 3.00, 1.22 in 4.16 |
 
 ### Voice chip, only in version 2
 
@@ -196,6 +196,58 @@ Version 2 also has a third LFO, and gives all of them three more waves: reverse 
 
 LFO3's settings and timing are at `0x20015d00`.
 
+## The mod matrix, only in version 2
+
+The main chip has the screen, the controls and the slots, and sends the slots to the voices. Each voice works out its own values, because most sources differ from voice to voice.
+
+**In the voice chip,** the main loop adds up the slots, at most every 0.1 ms. With eight slots it does that about 4,600 times a second on factory program 29, and about 3,000 times in the heaviest sound, once for each audio block. **[emulator]** The control interrupt only adds one value to the multi engine's shape, which the main loop has ready for it, so the LFOs keep their time and smoothness. The sums are added inside Korg's own functions, on the way from a setting to the sound. So they're there whatever makes Korg's code work out the value again.
+
+| Address | Change |
+|---|---|
+| `0x0800258e` | The pitch of VCO 1 and 2 |
+| `0x08002586` | The pitch of the multi engine |
+| `0x08000e9a` | Shape |
+| `0x080024d2` | Cutoff, after key track |
+| `0x0800432c` | Resonance |
+| `0x080051b8` | Cross modulation depth |
+| `0x0800268c`, `0x080033b8`, `0x08002a08` | The levels of VCO 1 and 2. Korg's calls that silence them stay as they are. |
+| `0x08001438` | The level of the multi engine |
+| `0x0800250a` | The amp's level, from the velocity and the program |
+| `0x080014ac` | SHIFT + SHAPE of the multi engine, on the way to the engine, at most every ms. An engine may have much to do for it. |
+| LFO1's output, in the control interrupt | The shape of the multi engine |
+
+| Command | Data | |
+|---|---|---|
+| `0x0f` | slot, source, destination, amount plus 512 (2 bytes) | Slot `0x7f` empties them all. |
+| `0x0f` | 8 to 11 or 13, value (2 bytes, `0x2000` is the middle), 0, 0 | Where the joystick (X, Y), CV IN (1, 2) or aftertouch is. Only sent while a slot uses it. |
+| `0x0f` | 14, value (the same way) | Bits 0 and 1: LFO2 or LFO3 has a reverse saw. The voices play a saw then, with its INT turned around, so the matrix has to turn it around as well. Sent with each wave. |
+
+- **Velocity** goes to the voices in bits of a note's flags that Korg leaves 0. Korg's own fields hold it only as far as AMP VELOCITY and EG VELOCITY let it through.
+- **RND** is drawn in the voice at each note, from the time and the voice's number.
+- **An LFO's rate** uses the same code as the rate target of the LFOs, and their turns add up. While a slot moves a rate, only the voices know when a cycle ends. So the main chip doesn't start that LFO over then, except for a note or the arpeggiator. When the slot is emptied, one cycle can be cut short until the two are in step again.
+- **The slots are worked out before a note starts,** so its first moment already has the right values. When the last slot of a destination is emptied, it goes back to its normal value.
+- **Slots that move an amount are worked out first,** so the other slots have it at once, also at a note's start. An amount that moves one of those comes one pass later. A slot with an amount of 0 is sent to the voices only if another one moves it.
+- **Pitch follows a curve:** the semitones grow with the square of the amount, up to 48.
+- With no slot in use, the voices get the same values as without the matrix. **[run]**
+- With eight slots in use on a sound with VPM and two VCOs, the longest audio block takes 51.8 % of the time available, against 51.4 % without slots. **[emulator]** On the heaviest sound it stayed the same, about 75 %, when that was measured with 4.11. **[emulator]**
+- The code is at `0x0800ea10`, 1,468 of 1,520 bytes, just below the user oscillators' part. Its data is at `0x2000dd20`.
+- In a silent voice, only the LFOs' rates and the amounts of other slots move. That way Voice Sync keeps the LFOs together when a note comes later. The rest waits for the note.
+
+**In the main chip:**
+
+| Address | Change |
+|---|---|
+| `0x080265ae`, `0x080265f6`, `0x08026652`, `0x08026662` | Buttons, the PROGRAM/VALUE knob and the other knobs: the matrix's screen gets them first while it's open |
+| `0x080266c2` | A switch moved. Korg's code redraws the button lights when the KEYBOARD switch moves, so the matrix sets its own again. |
+| `0x08023fb4` | A note goes to the voices: its velocity goes along |
+| `0x08046bd0`, `0x08046bb8`, `0x08021e14` | The joystick, CV IN or their MIDI messages moved |
+
+- The last values of a knob's turn arrive up to 0.1 s after it. For 0.2 s after a button, the values of a knob that has just chosen a cell are ignored. Otherwise, the end of the turn would change the sound or the next cell.
+- The panel chip already ignores a button's contact for 20 ms after each change, but Korg's menus have nothing against a real double press. **[read]** So the matrix ignores the button of a slot for 0.25 s after it went there.
+- Its state is at `0x20015e00`.
+
+The source and destination numbers are stored in programs, so they must never change. They're in `mod/matrix.h`. New ones come after them. A slot with a number the firmware doesn't know counts as empty.
+
 ## Storage in programs
 
 A program is 1,024 bytes, and the main part is full. But each of the 64 motion steps has 6 bits that stock ignores: its read and write routines gave the same results with all of them 0 and all 1. **[run]** They're zero in all 200 factory programs.
@@ -216,7 +268,8 @@ Those are the top 6 bits of data byte 6 of each step. Taken step by step and slo
 | 15-21 | Only version 2: LFO3, as bytes 8-14 |
 | 22 | Only version 2: bit 0 LFO1, bit 1 LFO2, bit 2 LFO3 has the second wave of its switch position. The normal wave setting keeps the first one, and that's what version 1 and stock play. |
 | 23 | Only version 2: the target is another LFO's rate. Two bits each for LFO1, LFO2 and LFO3, from the lowest, with the number of that LFO, or 0. Anything else makes the whole byte count as 0. The normal target setting is kept, and that's what version 1 and stock play. |
-| 24-45 | Zero. Free for later. Zero must always mean "as stock". |
+| 24-43 | Only version 2: the mod matrix. 20 bits for each of the eight slots, low bits first: source (4), destination (5), amount (10, signed), 0. All 0 is an empty slot. |
+| 44-45 | Zero. Free for later. Zero must always mean "as stock". |
 | 46-47 | CRC-16 (start `0xffff`, polynomial `0x1021`) of bytes 0-45, low byte first |
 
 - A wrong mark, CRC or value makes the program load as AR without LFO2.
@@ -276,7 +329,7 @@ Anything added to the main chip's interrupts has to fit in what's left. Measure 
 - Korg's own voice update routine sends exactly the new voice image.
 - The new screens match the approved ones, pixel for pixel.
 
-**On one module:** both updates, going back to stock, the envelope types, LFO2's targets, BPM mode, one-shot with Key Sync, saving, the librarian, a few programs with user oscillators, and heavy effects. For version 2 also LFO3, the new waves, the rate targets, and all three LFOs on the heaviest sound.
+**On one module:** both updates, going back to stock, the envelope types, LFO2's targets, BPM mode, one-shot with Key Sync, saving, the librarian, a few programs with user oscillators, and heavy effects. For version 2 also LFO3, the new waves, the rate targets, all three LFOs on the heaviest sound, and the mod matrix.
 
 ## Not verified
 
@@ -288,6 +341,7 @@ Anything added to the main chip's interrupts has to fit in what's left. Measure 
 
 ## Room for more
 
-- **Program storage:** bytes 24 to 45 are free, 22 in all.
-- **The voice chip's flash** is nearly full in version 2: 324 bytes are left, and 24 with the load meter.
+- **Program storage:** bytes 44 and 45 are free. So is one bit of each slot, but 4.16 takes a slot with that bit set as empty. Source 15 and destinations 27 to 31 are free too.
+- **The voice chip's flash** is nearly full in version 2: 8 bytes are left behind the mod's code, and 52 behind the matrix's.
+- **The main chip's flash** has 1.6 KB left in version 2 behind the mod's code, and 4.6 KB behind the matrix's.
 - **MIDI:** NRPN numbers 13-15, 26-31, 38-39 and 81-95 are free in stock.

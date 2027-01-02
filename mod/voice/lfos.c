@@ -18,6 +18,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+int32_t wave_value(uint32_t n);                         /* for the matrix as well */
+void lfo_turned(uint32_t n);
+void matrix_loop(void);                                 /* matrix.c */
+int32_t matrix_rate(uint32_t n);
+
 #define B(a) (*(volatile uint8_t *)(a))
 #define W(a) (*(volatile uint32_t *)(a))
 #define I(a) (*(volatile int32_t *)(a))
@@ -208,6 +213,17 @@ static void set_base(uint32_t n, uint32_t rate)
 {
     M.base[n] = rate;
     M.at[n] = knob_of(rate);
+    lfo_turned(n);
+}
+
+enum { PART = KNOB - 3 };                               /* the matrix's 8192 are the knob's whole way */
+
+/* The rate that only the matrix moves, or nothing. If another LFO moves it too, lfo_rates does both. */
+void lfo_turned(uint32_t n)
+{
+    int32_t turn = matrix_rate(n);
+    if (!(M.moved >> n & 1) && M.base[n])
+        set_rate(n, turn ? rate_at(M.at[n] + turn * (1 << PART)) : M.base[n]);
 }
 
 __attribute__((used)) void lfo1_rate(const uint8_t *p)
@@ -218,7 +234,7 @@ __attribute__((used)) void lfo1_rate(const uint8_t *p)
 
 /* LFO n's wave now, from its phase, as the interrupt computes it. The interrupt can come in between: then this is
  * wrong until the next time, which can't be heard. */
-static int32_t wave_value(uint32_t n)
+int32_t wave_value(uint32_t n)
 {
     uint32_t k = n ? n - 1 : 2;                         /* as in the commands */
     volatile Random *r = R(k);
@@ -251,8 +267,10 @@ __attribute__((used)) void lfo_rates(void)
     if (M.moved) {
         uint32_t now = TIME;
         if (now - M.last >= 8400) {                     /* 0.1 ms */
-            int32_t turn[3] = {0, 0, 0};
+            int32_t turn[3];
             M.last = now;
+            for (uint32_t n = 0; n < 3; n++)
+                turn[n] = matrix_rate(n) * (1 << PART);
             for (uint32_t n = 0; n < 3; n++)            /* all from the same moment. Two can move the same one. */
                 if (M.strength[n])
                     turn[M.to[n]] += (int64_t)M.strength[n] * wave_value(n) >> (31 - KNOB);
@@ -261,6 +279,7 @@ __attribute__((used)) void lfo_rates(void)
                     set_rate(n, rate_at(M.at[n] + turn[n]));
         }
     }
+    matrix_loop();
     korg_leds();
 }
 
@@ -362,10 +381,10 @@ __attribute__((used)) void lfo_routes(const uint8_t *p)
     for (int i = 0; i < 3; i++) {
         M.strength[i] = (int32_t)(v[i] & 1023) - 512;
         M.to[i] = v[i] >> 10;
-        if (!(moved >> i & 1) && M.base[i])
-            set_rate(i, M.base[i]);
     }
     M.moved = moved;
+    for (int i = 0; i < 3; i++)
+        lfo_turned(i);
 }
 
 __attribute__((used)) void lfo_random(const uint8_t *p)

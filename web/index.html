@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <title>Minilogue XD Extended Patcher</title>
-<meta name="description" content="Patch your own copy of Korg's minilogue xd firmware 2.10 in your browser: ADSR and ASR envelope types and one or two more LFOs. Nothing is uploaded.">
+<meta name="description" content="Patch your own copy of Korg's minilogue xd firmware 2.10 in your browser: ADSR and ASR envelope types, one or two more LFOs, and a mod matrix. Nothing is uploaded.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
@@ -41,7 +41,10 @@
       <p>For the second envelope. ADSR and ASR hold at a sustain level. ADSR also has its own release time.</p></section>
     <section class="add"><h2>One or two more LFOs</h2>
       <svg viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"><path d="M2 23L14 4L38 42L62 4L86 42L98 23"/></svg>
-      <p>3.00 adds a second LFO. 4.00 adds a third one too, with more waves, and an LFO can move another one's rate. <a href="https://github.com/FatRodzianko/Minilogue-XD-Extended/blob/main/docs/CONTROLS.md">All controls</a></p></section>
+      <p>3.00 adds a second LFO. 4.16 adds a third one too, with more waves, and an LFO can move another one's rate. <a href="https://github.com/FatRodzianko/Minilogue-XD-Extended/blob/main/docs/CONTROLS.md">All controls</a></p></section>
+    <section class="add"><h2>A mod matrix</h2>
+      <table class="matrix"><tr><th scope="col">SRC</th><th scope="col">AMT</th><th scope="col">DST</th></tr><tr><td>VELO</td><td>+200</td><td>CUTOFF</td></tr><tr><td>JOY Y</td><td>+300</td><td>L1 RT</td></tr></table>
+      <p>Only in 4.16. Eight slots per program: LFOs, envelopes, velocity, aftertouch, joystick and more can move pitch, shape, filter, levels, LFO rates and the amounts of other slots. <a href="https://github.com/FatRodzianko/Minilogue-XD-Extended/blob/main/docs/CONTROLS.md#the-mod-matrix-in-version-416">How it works</a></p></section>
   </div>
 
   <section class="step" aria-labelledby="h1">
